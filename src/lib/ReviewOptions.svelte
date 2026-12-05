@@ -1,8 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   export let busy: boolean;
-  export let guest: boolean;
-  export let sid: number;
   const dispatch = createEventDispatcher<{edit: void; remove: void}>();
   let root: HTMLDivElement, trigger: HTMLButtonElement;
   let open = false;
@@ -23,6 +21,5 @@
   {#if open}<div class="review-options-list">
     <button type="button" disabled={busy} on:click={() => { close(); dispatch("edit"); }}>수정</button>
     <button type="button" disabled={busy} on:click={() => { close(); dispatch("remove"); }}>삭제</button>
-    {#if guest}<a href={"#/login?to="+sid}>이메일 재인증</a>{/if}
   </div>{/if}
 </div>

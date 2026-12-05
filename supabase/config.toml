@@ -21,6 +21,11 @@ enabled = true
 enabled = true
 site_url = "http://localhost:5173"
 minimum_password_length = 8
+enable_anonymous_sign_ins = true
+[auth.captcha]
+enabled = true
+provider = "turnstile"
+secret = "env(TURNSTILE_SECRET_KEY)"
 [auth.email]
 enable_signup = true
 enable_confirmations = true
@@ -29,7 +34,4 @@ otp_length = 6
 otp_expiry = 600
 [auth.email.template.confirmation]
 subject = "세션노트 가입 확인 코드"
-content_path = "./supabase/templates/code.html"
-[auth.email.template.magic_link]
-subject = "세션노트 리뷰 인증 코드"
 content_path = "./supabase/templates/code.html"

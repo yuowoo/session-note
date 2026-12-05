@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 const db = new PGlite();
 const alice = "00000000-0000-4000-8000-000000000001",
   bob = "00000000-0000-4000-8000-000000000002";
-let rid, mid, guestId;
+let rid, mid;
 async function exec(sql, params = []) {
   return (await db.query(sql, params)).rows;
 }
@@ -17,12 +17,15 @@ async function login(
   method = "password",
   sid = crypto.randomUUID(),
   age = 0,
+  provider = null,
 ) {
   await db.exec("reset role");
   await value("select set_config('request.jwt.claims',$1,false)", [
     JSON.stringify({
       sub: id,
       session_id: sid,
+      is_anonymous: method === "anonymous",
+      app_metadata: {provider},
       amr: [{ method, timestamp: Math.floor(Date.now() / 1000) - age }],
     }),
   ]);
@@ -125,25 +128,84 @@ test("시나리오별 완주 동의, 회원만 읽기, 작성자 삭제, 회원 
   await exec("select public.room_delete($1)", [mid]);
   assert.deepEqual(await value("select public.room_read(1)"), []);
 });
-test("비회원 일회용 이메일 인증 재사용·만료·타인 소유권 검사", async () => {
-  await login(bob, "otp");
-  guestId = await write();
-  await assert.rejects(write(guestId), /이미 사용/);
-  await login(bob, "otp", crypto.randomUUID(), 800);
-  await assert.rejects(write(guestId), /인증/);
-  await login(alice, "otp");
-  await assert.rejects(write(guestId));
-  await login(bob, "password");
-  await assert.rejects(write(guestId));
-  await login(bob, "otp");
-  await write(guestId, {}, []);
-  await assert.rejects(
-    exec("select public.remove_review($1)", [guestId]),
-    /이미 사용/,
-  );
-  await login(bob, "otp");
-  await exec("select public.remove_review($1)", [guestId]);
+test("익명 리뷰·댓글·답글의 식별코드, 소유권, 회원 전환 및 작성 제한", async () => {
+  const one = crypto.randomUUID(), two = crypto.randomUUID();
+  await db.exec("reset role");
+  await exec("insert into auth.users values ($1),($2)", [one,two]);
+  await login(bob,"otp");
+  await assert.rejects(write(), /비회원/);
+  await login(one,"anonymous");
+  const id = await write();
+  const review = async () => (await value("select public.review_feed(1)")).find(x=>x.id===id);
+  const comment = (c,parent,nick) => value("select public.save_guest_comment($1,$2,$3,'댓글',$4)",[id,c,parent,nick]);
+  const thread = () => value("select public.review_thread($1,true)",[id]);
+  const remove = c => value("select public.remove_review_comment($1,$2)",[id,c]);
+  const code = (await review()).guest_code;
+  assert.match(code,/^[A-F0-9]{8}$/);
+  const root = await comment(null,null,"가을"), reply = await comment(null,root,"봄");
+  await login(one,"anonymous");
+  await write(id);
+  await comment(reply,null,"겨울");
+  assert.ok((await thread()).every(c => c.guest_code===code && c.owned));
+  assert.equal((await thread())[1].nickname,"겨울");
+  await assert.rejects(value("select public.set_review_like($1,true)",[id]),/회원/);
+  await assert.rejects(value("select public.managed_tags(false)"),/회원/);
+  await assert.rejects(value("select public.moderation()"),/회원/);
+  await login(two,"anonymous");
+  const other=await comment(null,null,"가을");
+  assert.notEqual((await thread()).find(c=>c.id===other).guest_code,code);
+  await assert.rejects(write(id));
+  await assert.rejects(comment(root,null,"가을"));
+  await assert.rejects(remove(reply));
+  await remove(other);
+  for(let i=0;i<7;i++) await comment(null,null,"속도 제한");
+  await assert.rejects(comment(null,null,"속도 제한"),/잠시 후/);
+  await login(bob,"oauth");
+  assert.equal((await review()).owned,false);
+  await assert.rejects(remove(root));
+  await assert.rejects(write(id));
+  await login(one,"anonymous");
+  await remove(root);
+  assert.equal((await thread())[0].guest_code,null);
+  assert.equal((await thread())[1].guest_code,code);
+  await remove(reply);
+  await value("select public.remove_review($1)",[id]);
 });
+
+test("이메일 비회원 원본은 보존하며 익명 세션으로 이전되지 않는다", async () => {
+  await db.exec("reset role");
+  const id = await value("insert into archive.reviews(sid,owner,guest,nickname,role,title,body,spoiler,overall) values(1,$1,true,'옛 닉네임','PL','기존 제목','기존 본문',false,4) returning id",[bob]);
+  await login(alice,"anonymous");
+  const row=(await value("select public.review_feed(1)")).find(r=>r.id===id);
+  assert.deepEqual([row.body,row.guest,row.guest_code,row.owned],["기존 본문",true,null,false]);
+  await assert.rejects(write(id));
+  await login(bob,"otp");
+  await assert.rejects(write(id));
+  await login(bob,"oauth");
+  await write(id);
+  await value("select public.remove_review($1)",[id]);
+});
+
+for (const provider of ["google","custom:naver"]) {
+  test(provider+" 회원 소유권과 리뷰·댓글 CRUD",async()=>{
+    const actor=crypto.randomUUID();
+    await db.exec("reset role");
+    await exec("insert into auth.users values ($1)",[actor]);
+    await login(actor,"oauth",crypto.randomUUID(),0,provider);
+    await value("select public.profile_save('탐사자')");
+    const id=await write();
+    const save=(c,parent)=>value("select public.save_review_comment($1,$2,$3,'내용')",[id,c,parent]);
+    const c=await save(null,null), reply=await save(null,c);
+    await write(id);
+    await save(c,null); await save(reply,null);
+    await login(bob);
+    await assert.rejects(save(c,null));
+    await assert.rejects(write(id));
+    await login(actor,"oauth",crypto.randomUUID(),0,provider);
+    for (const item of [reply,c]) await value("select public.remove_review_comment($1,$2)",[id,item]);
+    await value("select public.remove_review($1)",[id]);
+  });
+}
 test("키워드 제안·중복 방지, 관리자 승인과 시나리오 저장", async () => {
   await login(alice);
   await exec("select public.suggest_keyword('추리가 즐거워요','긍정')");

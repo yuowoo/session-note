@@ -54,6 +54,7 @@
     let live = true;
     const sub = db?.auth.onAuthStateChange((_event, s) => {
       if ($demo) return;
+      if (s?.user.id !== $session?.user.id || s?.user.is_anonymous) profile.set(null);
       session.set(s);
       if (!s) profile.set(null);
       setTimeout(() => {

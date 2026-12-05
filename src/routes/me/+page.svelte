@@ -46,11 +46,11 @@
 </div>
 {#if !$session}<section class="panel stack">
     <h2>내가 남긴 플레이 기록</h2>
-    <p>회원은 로그인하고, 비회원은 작성 당시 이메일을 인증해 주세요.</p>
-    <a class="button primary fit" href="#/login">로그인 · 비회원 인증</a>
+    <p>회원은 로그인해 주세요. 비회원 리뷰는 작성한 브라우저에서 확인할 수 있어요.</p>
+    <a class="button primary fit" href="#/login">회원 로그인</a>
   </section>{:else}
   <div class="panel stack">
-    <h2>{$profile ? "내 프로필" : "비회원 인증 세션"}</h2>
+    <h2>{$profile ? "내 프로필" : "비회원 세션"}</h2>
     {#if $profile}<form
         class="inlineform"
         on:submit|preventDefault={() =>
@@ -62,11 +62,12 @@
       >
         <label>닉네임<input required maxlength="30" bind:value={nick} /></label
         ><button disabled={busy}>저장</button>
-      </form>{:else}<a href="#/login">새 이메일 코드 받기</a>{/if}<button
+      </form>{:else}<a href="#/login">회원 로그인</a>{/if}<button
       class="fit"
       disabled={busy}
       on:click={() =>
         run(async () => {
+          if ($session?.user.is_anonymous && !confirm("로그아웃하면 이 비회원 세션의 글을 다시 관리할 수 없어요. 로그아웃할까요?")) return;
           const res = await client().auth.signOut({ scope: "local" });
           if (res.error) throw res.error;
           session.set(null);

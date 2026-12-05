@@ -19,6 +19,27 @@ export function client() {
   if (!db || get(demo)) throw Error(authNeeded);
   return db;
 }
+// Recheck persisted auth inside the lock so two open composers reuse one identity.
+let startingGuest: Promise<Session> | undefined;
+export function startGuest(captchaToken: string): Promise<Session> {
+  async function obtain() {
+    const auth = client().auth;
+    const current = await auth.getSession();
+    if (current.error) throw current.error;
+    if (current.data.session) return current.data.session;
+    const result = await auth.signInAnonymously({ options: { captchaToken } });
+    if (result.error) throw result.error;
+    if (!result.data.session) throw Error("비회원 세션을 시작할 수 없어요.");
+    return result.data.session;
+  }
+  if (!startingGuest) {
+    const obtainLocked = async () => navigator.locks
+      ? navigator.locks.request("session-note-guest-start", obtain)
+      : obtain();
+    startingGuest = obtainLocked().finally(() => { startingGuest = undefined; });
+  }
+  return startingGuest;
+}
 export function friendly(e: unknown) {
   const m = e instanceof Error ? e.message : String(e);
   if (m.includes("duplicate key")) return "이미 등록한 항목입니다.";

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GuestStart from "./GuestStart.svelte";
   import RatingInput from "./RatingInput.svelte";
   import { createEventDispatcher } from "svelte";
   import { detail, rpc, demo, session, profile, refreshCards, friendly } from "./api";
@@ -56,16 +57,7 @@
 
 <form class="panel stack" on:submit|preventDefault={submit}>
   <h2>{review ? "리뷰 수정" : "리뷰 작성"}</h2>
-  {#if !$session}<div class="notice">
-      {$demo
-        ? "공개 견본에서는 작성 양식을 살펴볼 수 있어요."
-        : "로그인하거나 이메일 일회용 인증을 마치면 작성할 수 있어요."}
-      <a href={"#/login?to=" + data.card.id}>로그인 · 이메일 인증</a>
-    </div>{:else if !$profile || review?.guest}<p class="notice">
-      비회원 리뷰 한 건을 저장하거나 삭제할 때마다 새 이메일 인증이 필요해요. <a
-        href={"#/login?to=" + data.card.id}>다시 인증</a
-      >
-    </p>{/if}
+  {#if !$session}<GuestStart sid={data.card.id}/>{:else if $session.user.is_anonymous}<small>이 브라우저의 비회원 세션으로 작성합니다.</small>{/if}
   <div class="formgrid">
     <label>닉네임<input required maxlength="30" bind:value={nick} /></label
     ><label

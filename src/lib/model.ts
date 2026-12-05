@@ -44,6 +44,7 @@ export interface Activity {
   comments: number;
 }
 export interface ReviewComment {
+  guest_code?: string | null;
   admin_hidden: boolean;
   admin_edited: boolean;
   id: number;
@@ -65,6 +66,7 @@ export interface Review extends Partial<Activity> {
   role: string;
   created_at: string;
   spoiler: boolean;
+  guest_code?: string | null;
   guest: boolean;
   owned: boolean;
   title: string | null;

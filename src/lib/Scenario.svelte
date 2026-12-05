@@ -246,11 +246,11 @@
     {#each visible as r (r.id)}<article class="entry review-card">
         <div class="review-byline">
           <div class="meta">
-          <strong>{r.nickname}</strong>{#if r.admin_edited}<small>관리자에 의해 수정됨</small>{/if}<small
-            >{reviewRole(r.role,r.ho)}{r.guest ? " · 비회원" : ""}</small
+          <strong>{r.nickname}{r.guest_code ? " #"+r.guest_code : ""}{r.guest ? " · 비회원" : ""}</strong>{#if r.admin_edited}<small>관리자에 의해 수정됨</small>{/if}<small
+            >{reviewRole(r.role,r.ho)}</small
           ><time datetime={r.created_at}>{date(r.created_at)}</time>
           </div>
-          {#if r.owned}<ReviewOptions {busy} guest={r.guest} {sid}
+          {#if r.owned}<ReviewOptions {busy}
             on:edit={() => run(() => openForm(r))}
             on:remove={() => {
               if (confirm("이 리뷰를 삭제할까요?")) run(async () => {
