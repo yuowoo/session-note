@@ -155,6 +155,9 @@ main {
   overflow: hidden;
   min-height: 295px;
 }
+.hero-intro {
+  white-space: pre-wrap;
+}
 .hero-copy {
   padding: 2.4rem clamp(1.5rem, 3.7vw, 3.3rem);
   align-self: center;

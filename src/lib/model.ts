@@ -133,7 +133,7 @@ export function date(raw: string) {
 }
 
 export function reviewRole(role:string,ho?:number|null){
-  const label = role === "PL" ? "PC" : role;
+  const label = role === "PL" ? "PL" : role;
   return ho ? label + " · HO" + ho : label;
 }
 export interface SectionDraft {title:string;body:string}

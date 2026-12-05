@@ -60,7 +60,7 @@ test("태그 OR·AND와 검색어·인원 결합",()=>{
   assert.ok(!match(scenario,["4"],tags,false,"우편국"));
 });
 
-test("작성 시각, 반응 수 동률, 별점 양방향과 미평가, KPC 참여 판정", () => {
+test("작성 시각, 반응 수 동률, 별점 양방향과 미평가, GMPC 참여 판정", () => {
   const feed = [
     {id:3, created_at:"2026-01-01", role:"KP", ho:2, likes:3, comments:0, rating:null, tags:[1]},
     {id:1, created_at:"2026-03-01", role:"KP", likes:2, comments:3, rating:2.5, tags:[1,2]},

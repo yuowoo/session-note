@@ -208,7 +208,7 @@
     <div class="review-controls">
       <div class="review-selects">
         <label>참여 역할<select bind:value={role}>
-          <option value="">전체</option><option>KP</option><option value="PL">PC</option>
+          <option value="">전체</option><option>GM</option><option value="PL">PL</option>
         </select></label>
         <label>정렬<select bind:value={sort}>
           <option value="new">최신순</option><option value="old">오래된순</option>

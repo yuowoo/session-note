@@ -70,8 +70,8 @@
     <label>닉네임<input required maxlength="30" bind:value={nick} /></label
     ><label
       >플레이 역할<select bind:value={role}
-        ><option value="PL">PC · 플레이어</option><option value="KP"
-          >KP · 진행자</option
+        ><option value="PL">PL · 플레이어</option><option value="KP"
+          >GM · 진행자</option
         ></select
       ></label
     >

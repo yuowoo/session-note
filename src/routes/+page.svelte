@@ -30,7 +30,7 @@
     <div class="hero-copy">
       <div class="kicker"><Icon name="spark" size={15} /> 아카이브 셀렉션</div>
       <h1>{featured.title}</h1>
-      <p>{featured.intro}</p>
+      <p class="hero-intro">{featured.intro}</p>
       <div class="hero-actions">
         <a class="button primary" href={"#/scenario/" + featured.id}
           ><Icon name="book" size={17} />시나리오 살펴보기</a
@@ -70,7 +70,7 @@
     >
   </div>
   {#if filters}<div class="scenario-filters">
-    <fieldset><legend>플레이 인원 <small>KP 제외 · 복수 선택</small></legend>
+    <fieldset><legend>플레이 인원 <small>GM 제외 · 복수 선택</small></legend>
       <div class="pills">{#each parties as [key,label]}<label class="tagcheck" class:chosen={groups.includes(key)}>
         <input type="checkbox" bind:group={groups} value={key}/>{label}</label>{/each}</div>
     </fieldset>

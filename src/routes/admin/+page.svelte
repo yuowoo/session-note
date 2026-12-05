@@ -158,7 +158,7 @@
     <div class="formgrid">
       <label>시스템<input required maxlength="60" bind:value={system} /></label
       ><label>라이터<input maxlength="120" bind:value={writer} /></label
-      ><label>최소 PL 수 (KP 제외)<input type="number" min="1" max="100" required bind:value={minPlayers} /></label>
+      ><label>최소 PL 수 (GM 제외)<input type="number" min="1" max="100" required bind:value={minPlayers} /></label>
       <label>최대 PL 수<input type="number" min={minPlayers} max="100" required bind:value={players} /></label>
       <label>보이스 세션 예상 시간 · 최소<input type="number" min="0.1" step="any" max="1000" placeholder="미확인" bind:value={voice_min} /></label>
       <label>보이스 세션 예상 시간 · 최대<input type="number" min="{voice_min ?? 0.1}" step="any" max="1000" placeholder="미확인" bind:value={voice_max} /></label>

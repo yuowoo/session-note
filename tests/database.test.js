@@ -209,7 +209,7 @@ test("부분 스포일러 독립 조회·수정·삭제 및 시나리오별 HO �
   await login(bob);
   await assert.rejects(save(1,id,'PL',1,['수정']),/본인/);
   await login(alice);
-  await value("select public.save_titled_review(1,$1,'작성자','KP','제목','감상',true,jsonb_build_object('overall',4),'{}',1,array['새 내용'],array['HO3의 은닉 스포일러'])",[id]);
+  await value("select public.save_titled_review(1,$1,'작성자','GM','제목','감상',true,jsonb_build_object('overall',4),'{}',1,array['새 내용'],array['HO3의 은닉 스포일러'])",[id]);
   [row]=await value('select public.review_list(1)');
   assert.equal(row.ho,1);
   assert.equal(row.section_titles,null);
@@ -447,7 +447,7 @@ test("관리자 범위 저장·입력 검증 및 검색 태그와 독립된 HO",
   await login(bob); await assert.rejects(save(id,1,2,2,4,url),/관리자/);
 });
 
-test("PC와 KP 작성·조회, 독립적인 대표 평점 및 KP 전용 평가", async () => {
+test("PL과 GM 작성·조회, 독립적인 대표 평점 및 GM 전용 평가", async () => {
   await login(bob);
   const save = (side, points) => value(
     "select public.save_titled_review(5,null,'작성자',$1,'후기','본문',false,$2,'{}',null,'{}','{}')",
