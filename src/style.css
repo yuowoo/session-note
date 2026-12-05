@@ -914,3 +914,13 @@ html { scrollbar-gutter: stable; }
 .rich-input .editor-title:has(> br:only-child)::before { content: attr(data-placeholder); color: var(--muted); font-weight: 600; pointer-events: none; float: left; height: 0; }
 .rich-count { color: var(--muted); }
 .rich-count .over { color: #a3261a; font-weight: 700; }
+/* 편집기 안 스포일러 블록 */
+.rich-input .spoiler-block { margin: .3em 0 .8em; border: 1px dashed #a9ab9f; border-radius: 5px; background: #f6f5ef; white-space: normal; }
+.rich-input .spoiler-head { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding: .45rem .6rem; border-bottom: 1px dashed #c4c7bd; font-size: .85rem; }
+.rich-input .spoiler-head label { flex: 1 1 14rem; gap: .25rem; font-weight: 600; }
+.rich-input .spoiler-head input { padding: .35rem .5rem; font-weight: 400; }
+.rich-input .spoiler-head button { padding: .35rem .6rem; }
+.rich-input .spoiler-content { padding: .45rem .7rem; white-space: pre-wrap; }
+.rich-input .spoiler-content > * { margin: 0 0 .5em; }
+.rich-input .spoiler-content > :last-child { margin-bottom: 0; }
+.rich-toolbar .tool-spoiler { margin-left: auto; }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { reviewArgs } from "../src/lib/model.ts";
+import { reviewDoc, splitReview } from "../src/lib/editor-markdown.ts";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 const db = new PGlite({ extensions: { pgcrypto } });
 const alice = "00000000-0000-4000-8000-000000000001",
@@ -820,5 +821,27 @@ test("서식 편집기 저장 인자로 비회원(비밀번호)·회원 리뷰 �
   const m = await callNamed("save_titled_review", reviewArgs({ ...input, nick: "탐사자", hidden: true }));
   assert.equal((await value("select public.open_review($1)", [m])).body, body);
   await exec("select public.remove_review($1)", [m]);
+  await clearGuests();
+});
+test("인라인 스포일러 블록: 비회원 저장 후 body에는 마커만, 섹션은 펼칠 때만 조회", async () => {
+  await clearGuests();
+  const publicBody = "공개 앞\n\n[[spoiler]]\n\n공개 뒤";
+  const doc = reviewDoc("블록 제목", publicBody, [{ title: "HO2 정체", body: "**쌍둥이**였다" }]);
+  const saved = splitReview(doc);
+  assert.equal(saved.body, publicBody);
+  const input = { sid: 1, rid: null, nick: "블록손님", role: "PL", ...saved, hidden: false,
+    points: { overall: 3.5 }, handout: null, tags: [] };
+  await anon("198.51.100.78");
+  const g = await callNamed("guest_save_review", { ...reviewArgs(input), pw: "블록비번" });
+  const row = (await value("select public.review_feed(1)")).find((r) => r.id === g);
+  assert.equal(row.body, publicBody);
+  assert.deepEqual(row.section_titles, ["HO2 정체"]);
+  assert.doesNotMatch(JSON.stringify(row), /쌍둥이/);
+  assert.equal(await value("select public.open_review_section($1)", [row.section_ids[0]]), "**쌍둥이**였다");
+  // 다시 열어 저장해도 같은 값(수정 경로)
+  const reopened = splitReview(reviewDoc(row.title, row.body, [{ title: "HO2 정체", body: "**쌍둥이**였다" }]));
+  assert.deepEqual(reopened, saved);
+  assert.equal(await callNamed("guest_save_review", { ...reviewArgs({ ...input, ...reopened, rid: g }), pw: "블록비번" }), g);
+  assert.equal(await value("select public.guest_remove_review($1,$2)", [g, "블록비번"]), true);
   await clearGuests();
 });

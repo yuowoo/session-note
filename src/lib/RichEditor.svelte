@@ -2,10 +2,13 @@
   import { onDestroy, onMount } from "svelte";
   import { loadEditor, toolLabels, toolsFor } from "./editor-loader";
   import type { EditorHandle } from "./editor";
+  import type { SectionDraft } from "./model";
   // review: 첫 줄이 제목인 리뷰 편집기, section: 부분 스포일러 내용 편집기
   export let mode: "review" | "section" = "review";
   export let title = "";
   export let body = "";
+  // review 모드의 스포일러 블록들(제목·내용). 저장 시 sections·titles로 보냅니다.
+  export let sections: SectionDraft[] = [];
   export let label: string;
   let host: HTMLDivElement, handle: EditorHandle | null = null;
   let loading = true, failed = false, version = 0, alive = true;
@@ -16,8 +19,8 @@
       const { mountEditor } = await loadEditor();
       if (!alive) return;
       handle = mountEditor(host, {
-        mode, title, body, label,
-        onChange: (value) => { title = value.title; body = value.body; },
+        mode, title, body, sections, label,
+        onChange: (value) => { title = value.title; body = value.body; if (mode === "review") sections = value.sections; },
         onState: () => version++,
       });
     } catch {
@@ -36,7 +39,7 @@
       {@const _ = version}
       <!-- mousedown 기본 동작을 막아 편집 영역의 포커스와 한글 조합을 빼앗지 않습니다. -->
       <button type="button" class="tool-{tool}" title={toolLabels[tool][0]} aria-label={toolLabels[tool][0]}
-        aria-pressed={tool === "rule" ? undefined : (_ >= 0 && !!handle?.active(tool))}
+        aria-pressed={tool === "rule" || tool === "spoiler" ? undefined : (_ >= 0 && !!handle?.active(tool))}
         disabled={!handle || !(_ >= 0 && handle.enabled(tool))}
         on:mousedown|preventDefault on:click={() => handle?.run(tool)}>{toolLabels[tool][1]}</button>
     {/each}
