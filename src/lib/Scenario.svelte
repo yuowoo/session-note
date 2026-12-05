@@ -145,7 +145,7 @@
 {#if data}<section class="detailhead">
     <Cover card={data.card} />
     <div>
-      <ScenarioBadges rule={data.card.system_name} score={data.card.rating} voters={overallVoters}/>
+      <ScenarioBadges rule={data.card.system_name}/>
         <div class="card-titles">
         <h1>{data.card.title}</h1> {#if data.card.translation}
         <p class="translation">{data.card.translation}</p>{/if}

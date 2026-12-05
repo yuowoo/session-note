@@ -104,7 +104,7 @@
     {#each rows as c}<a class="card" href={"#/scenario/" + c.id}
         ><div class="thumb">
           <Cover card={c} />
-          <ScenarioBadges score={c.rating}
+          <ScenarioBadges rule={c.system_name} score={c.rating}
             voters={c.rating_count ?? (c.rating == null ? 0 : c.review_count)} onCover/>
         </div>
         <div class="cardbody">
