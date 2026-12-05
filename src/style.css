@@ -131,10 +131,11 @@ nav a {
   font-weight: 650;
   color: var(--muted);
 }
-nav a.active {
+nav a[aria-current="page"] {
   color: var(--accent);
 }
-nav a.active:after {
+nav a[aria-current="page"]:after {
+  left: 0;
   content: "";
   position: absolute;
   bottom: 0;
@@ -401,6 +402,16 @@ em {
   color: #4e5a4d;
   padding: 0.18rem 0.42rem;
   border-radius: 4px;
+}
+.cardfoot .minitags .structure {
+  background: #f3e5e9;
+  color: #674452;
+}
+.cardfoot .minitags small {
+  overflow-wrap: anywhere;
+}
+.cardfoot {
+  flex-wrap: wrap;
 }
 .rating {
   color: var(--accent);

@@ -116,7 +116,11 @@
           </div>
           <div class="cardfoot">
             <div class="minitags">
-              {#each c.tags.slice(0, 2) as t}<small>{t}</small>{/each}
+              {#if c.tags.includes("은닉 HO")}<small class="structure">은닉 HO</small>{/if}
+              {#each c.tags.filter(t => t !== "은닉 HO" && structures.includes(t)) as t}
+                <small class="structure">{t}</small>
+              {/each}
+              {#each c.tags.filter(t => !structures.includes(t)) as t}<small>{t}</small>{/each}
             </div>
             <span class="rating"
               ><Stars score={c.rating} />
