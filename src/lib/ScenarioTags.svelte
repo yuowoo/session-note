@@ -1,6 +1,7 @@
 <script lang="ts">
   import { structures } from "./scenario-search";
   export let tags: string[];
+  export let limit: number | undefined = undefined;
   $: ordered = [
     ...tags.filter(t => t === "은닉 HO"),
     ...tags.filter(t => t !== "은닉 HO" && structures.includes(t)),
@@ -10,7 +11,8 @@
 
 {#if ordered.length}
   <div class="minitags">
-    {#each ordered as tag}<small class:structure={structures.includes(tag)}>{tag}</small>{/each}
+    {#each ordered.slice(0, limit) as tag}<small class:structure={structures.includes(tag)}>{tag}</small>{/each}
+    {#if limit !== undefined && ordered.length > limit}<small title={ordered.slice(limit).join(", ")}>+{ordered.length - limit}</small>{/if}
   </div>
 {/if}
 

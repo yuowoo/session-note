@@ -364,7 +364,7 @@ em {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.cardbody > .meta { margin-top: auto; padding-top: .65rem; }
+.cardbody > .meta { margin-top: auto; padding-top: .45rem; }
 .meta {
   gap: 0.9rem;
   flex-wrap: wrap;
@@ -377,8 +377,8 @@ em {
 }
 .cardfoot {
   border-top: 1px solid #e7e7de;
-  padding-top: 0.75rem;
-  margin-top: 0.85rem;
+  padding-top: .5rem;
+  margin-top: .55rem;
   gap: 0.25rem;
 }
 .minitags {

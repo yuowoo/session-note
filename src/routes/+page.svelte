@@ -104,7 +104,7 @@
     {#each rows as c}<a class="card" href={"#/scenario/" + c.id}
         ><div class="thumb">
           <Cover card={c} />
-          <ScenarioBadges rule={c.system_name} score={c.rating}
+          <ScenarioBadges score={c.rating}
             voters={c.rating_count ?? (c.rating == null ? 0 : c.review_count)} onCover/>
         </div>
         <div class="cardbody">
@@ -114,7 +114,7 @@
           </div>
           {#if c.catchphrase?.trim()}<p class="card-catchphrase">{c.catchphrase}</p>{/if}
           <ScenarioMeta card={c}/>
-          {#if c.tags.length}<div class="cardfoot"><ScenarioTags tags={c.tags}/></div>{/if}
+          {#if c.tags.length}<div class="cardfoot"><ScenarioTags tags={c.tags} limit={3}/></div>{/if}
         </div></a
       >{/each}
   </div>
