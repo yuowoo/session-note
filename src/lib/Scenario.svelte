@@ -107,7 +107,10 @@
     <Cover card={data.card} />
     <div>
       <div class="kicker">{data.card.system_name}</div>
-      <h1>{data.card.title}</h1> {#if data.card.translation}<p class="translation">{data.card.translation}</p>{/if}
+        <div class="card-titles">
+        <h1>{data.card.title}</h1> {#if data.card.translation}
+        <p class="translation">{data.card.translation}</p>{/if}
+      </div>
       {#if data.card.catchphrase}<p class="catchphrase">{data.card.catchphrase}</p>{/if}
       {#if data.card.writer}<p class="bywriter">라이터 · {data.card.writer}</p>{/if}
       <div class="meta"><span><Icon name="users" />{partyLabel(data.card)}</span><span>리뷰 {data.card.review_count}건</span></div>
