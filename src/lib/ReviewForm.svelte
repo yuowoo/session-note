@@ -76,7 +76,7 @@
       ></label
     >
   </div>
-  {#if allowHo}<label>{role==="KP"?"KPC 참여 HO":"참여 HO"}<select bind:value={handout}><option value={null}>선택하지 않음</option>{#each Array.from({length:data.card.players},(_,i)=>i+1) as n}<option value={n}>{reviewRole(role,n)}</option>{/each}</select></label>{/if}
+  {#if allowHo}<label>{role==="KP"?"GMPC 참여 HO":"참여 HO"}<select bind:value={handout}><option value={null}>선택하지 않음</option>{#each Array.from({length:data.card.players},(_,i)=>i+1) as n}<option value={n}>{reviewRole(role,n)}</option>{/each}</select></label>{/if}
   <RatingInput name="overall" title="전체 만족도 · 필수" description="이번 플레이에 전반적으로 얼마나 만족했나요?" required bind:value={overall} />
   <fieldset class="detail-inputs">
     <legend>세부 평가 · 선택</legend>

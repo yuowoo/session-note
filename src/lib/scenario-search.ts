@@ -1,7 +1,7 @@
 import type { Card } from "./model";
 
 export const parties = [
-  ["solo","솔로 (1PL)"], ["taiman","타이만 (1PL + KPC)"], ["2","2PL"],
+  ["solo","솔로 (1PL)"], ["taiman","타이만 (1PL + GMPC)"], ["2","2PL"],
   ["3","3PL"], ["4","4PL"], ["5","5PL 이상"],
 ] as const;
 export const structures = ["은닉 HO","시티형","레일로드","RP 중심","조사 중심","클로즈드","샌드박스"];
