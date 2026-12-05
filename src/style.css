@@ -131,10 +131,11 @@ nav a {
   font-weight: 650;
   color: var(--muted);
 }
-nav a.active {
+nav a[aria-current] {
   color: var(--accent);
 }
-nav a.active:after {
+nav a[aria-current]:after {
+  left: 0;
   content: "";
   position: absolute;
   bottom: 0;
@@ -326,25 +327,13 @@ em {
 }
 .thumb {
   position: relative;
-  aspect-ratio: 2.45;
+  aspect-ratio: 2 / 1;
   overflow: hidden;
 }
 .thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.thumb > span {
-  position: absolute;
-  left: 0.8rem;
-  top: 0.75rem;
-  background: #fcfaf0ed;
-  color: #354137;
-  border: 1px solid #ffffff80;
-  border-radius: 4px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  padding: 0.2rem 0.45rem;
 }
 .cardbody {
   flex: 1;
@@ -375,7 +364,7 @@ em {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.cardbody > .meta { margin-top: auto; padding-top: .65rem; }
+.cardbody > .meta { margin-top: auto; padding-top: .45rem; }
 .meta {
   gap: 0.9rem;
   flex-wrap: wrap;
@@ -388,8 +377,8 @@ em {
 }
 .cardfoot {
   border-top: 1px solid #e7e7de;
-  padding-top: 0.75rem;
-  margin-top: 0.85rem;
+  padding-top: .5rem;
+  margin-top: .55rem;
   gap: 0.25rem;
 }
 .minitags {
@@ -401,6 +390,9 @@ em {
   color: #4e5a4d;
   padding: 0.18rem 0.42rem;
   border-radius: 4px;
+}
+.cardfoot {
+  flex-wrap: wrap;
 }
 .rating {
   color: var(--accent);
@@ -850,16 +842,12 @@ html { scrollbar-gutter: stable; }
 .detailhead > div { min-width: 0; overflow-wrap: anywhere; }
 .detailhead h1 { margin-bottom: .25rem; }
 .detailhead .translation { font-size: 1.1rem; margin: 0; }
-.detailhead .bywriter { margin: .4rem 0; font-size: .9rem; }
+.detailhead .scenario-meta { margin-top: .65rem; }
 .detailhead .catchphrase { font-size: 1.1rem; font-weight: 600; color: var(--ink); margin: .9rem 0; }
-.play-times { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .4rem; }
 .scenario-notes { display: grid; gap: 1rem; }
 .scenario-notes summary { cursor: pointer; font-weight: 650; }
 .scenario-notes p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.65; }
 .scenario-notes h2 { font-size: 1rem; margin: 0; }
-.scenario-notes ul { list-style: none; margin: .4rem 0 0; padding: 0; }
-.scenario-notes li { overflow-wrap: anywhere; }
-.scenario-notes a { color: #205fa4; text-decoration: underline; }
 .link-editor { min-width: 0; }
 .link-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr) auto; gap: .6rem; align-items: end; margin-bottom: .75rem; }
 @media(max-width: 600px) { .link-row { grid-template-columns: minmax(0,1fr); } .link-row button { justify-self: start; } }

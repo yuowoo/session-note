@@ -61,6 +61,7 @@ export function exampleDetail(id: number): Detail | undefined {
     card: {
       ...c,
       review_count: rows.length,
+      rating_count: rated.length,
       rating: rated.length ? Math.round(rated.reduce((a,b) => a+b,0) / rated.length * 10) / 10 : null,
     },
     criteria,

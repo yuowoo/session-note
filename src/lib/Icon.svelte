@@ -2,6 +2,7 @@
   export let name: string;
   export let size = 18;
   const paths: Record<string, string> = {
+    link: "M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2",
     heart: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z",
     comment: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5 11 11 0 0 1-4.5-1L3 21l1.5-5A8.5 8.5 0 1 1 21 11.5Z",
     search: "M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l5 5",

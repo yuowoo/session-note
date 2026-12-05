@@ -1,9 +1,11 @@
 <script lang="ts">
+  import ScenarioMeta from "$lib/ScenarioMeta.svelte";
   import Cover from "$lib/Cover.svelte";
-  import Stars from "$lib/Stars.svelte";
+  import ScenarioBadges from "$lib/ScenarioBadges.svelte";
+  import ScenarioTags from "$lib/ScenarioTags.svelte";
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
-  import { parties, structures, matchesScenario, partyLabel } from "$lib/scenario-search";
+  import { parties, structures, matchesScenario } from "$lib/scenario-search";
   let groups: string[] = [], tags: string[] = [], all = false;
   let idx = 0,
     q = "",
@@ -101,9 +103,9 @@
   <div class="cardgrid">
     {#each rows as c}<a class="card" href={"#/scenario/" + c.id}
         ><div class="thumb">
-          <Cover card={c} /><span
-            >{c.system_name}</span
-          >
+          <Cover card={c} />
+          <ScenarioBadges rule={c.system_name} score={c.rating}
+            voters={c.rating_count ?? (c.rating == null ? 0 : c.review_count)} onCover/>
         </div>
         <div class="cardbody">
           <div class="card-titles">
@@ -111,18 +113,8 @@
             {#if c.translation?.trim()}<span>{c.translation}</span>{/if}
           </div>
           {#if c.catchphrase?.trim()}<p class="card-catchphrase">{c.catchphrase}</p>{/if}
-          <div class="meta">
-            <span><Icon name="users" size={15} />{partyLabel(c)}</span>
-          </div>
-          <div class="cardfoot">
-            <div class="minitags">
-              {#each c.tags.slice(0, 2) as t}<small>{t}</small>{/each}
-            </div>
-            <span class="rating"
-              ><Stars score={c.rating} />
-              <small>({c.review_count})</small></span
-            >
-          </div>
+          <ScenarioMeta card={c}/>
+          {#if c.tags.length}<div class="cardfoot"><ScenarioTags tags={c.tags} limit={3}/></div>{/if}
         </div></a
       >{/each}
   </div>

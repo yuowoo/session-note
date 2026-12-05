@@ -18,6 +18,7 @@ export interface Card {
   art: number;
   cover_revision?: string | null;
   tags: string[];
+  rating_count?: number;
   review_count: number;
   rating: number | null;
 }

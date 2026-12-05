@@ -1,8 +1,11 @@
 <script lang="ts">
+  import ScenarioBadges from "$lib/ScenarioBadges.svelte";
+  import ScenarioTags from "$lib/ScenarioTags.svelte";
+
   import ScenarioIntro from "./ScenarioIntro.svelte";
   import ReviewOptions from "./ReviewOptions.svelte";
   import ReviewActivity from "./ReviewActivity.svelte";
-  import { partyLabel, timeLabel } from "./scenario-search";
+  import ScenarioMeta from "./ScenarioMeta.svelte";
   import Cover from "$lib/Cover.svelte";
   import Stars from "$lib/Stars.svelte";
   import { onMount, tick } from "svelte";
@@ -132,8 +135,6 @@
   $: keywords = (data?.keywords ?? []).filter(k => k.hits > 0)
     .sort((a,b) => b.hits - a.hits || a.label.localeCompare(b.label, "ko") || a.id - b.id);
   $: useful = keywords.some(k => k.hits < rows.length);
-  $: voiceTime = timeLabel(data?.card.voice_min,data?.card.voice_max);
-  $: textTime = timeLabel(data?.card.text_min,data?.card.text_max);
   $: overallVoters = rows.filter(r => r.rating != null).length;
   $: visible = filterReviews(rows, role, selected, all, sort);
 </script>
@@ -145,37 +146,19 @@
 {#if data}<section class="detailhead">
     <Cover card={data.card} />
     <div>
-      <div class="kicker">{data.card.system_name}</div>
+      <ScenarioBadges rule={data.card.system_name}/>
         <div class="card-titles">
         <h1>{data.card.title}</h1> {#if data.card.translation}
         <p class="translation">{data.card.translation}</p>{/if}
       </div>
       {#if data.card.catchphrase}<p class="catchphrase">{data.card.catchphrase}</p>{/if}
-      {#if data.card.writer}<p class="bywriter">라이터 · {data.card.writer}</p>{/if}
-      <div class="meta"><span><Icon name="users" />{partyLabel(data.card)}</span><span>리뷰 {data.card.review_count}건</span></div>
-      {#if voiceTime || textTime}
-        <div class="play-times">
-          {#if voiceTime}<span>보이스 세션 · {voiceTime}</span>{/if}
-          {#if textTime}<span>텍스트 세션 · {textTime}</span>{/if}
-        </div>
-      {/if}
-      {#if data.card.tags.length}<div class="minitags">
-        {#each data.card.tags as t}<small>{t}</small>{/each}
-      </div>{/if}
+      <ScenarioMeta card={data.card} detailed/>
+      <ScenarioTags tags={data.card.tags}/>
     </div>
   </section>
-  {#if data.card.intro.trim() || data.card.links?.length}
+  {#if data.card.intro.trim()}
     <section class="scenario-notes panel">
-      {#if data.card.intro.trim()}
-        {#key data.card.id}<ScenarioIntro intro={data.card.intro}/>{/key}
-      {/if}
-      {#if data.card.links?.length}
-        <div><h2>관련 링크</h2><ul>
-          {#each data.card.links as link}
-            <li>{link.name} <span aria-hidden="true">🔗</span> : <a href={link.url} target="_blank" rel="noopener noreferrer">{link.url}</a></li>
-          {/each}
-        </ul></div>
-      {/if}
+      {#key data.card.id}<ScenarioIntro intro={data.card.intro}/>{/key}
     </section>
   {/if}
   <div class="tabs">

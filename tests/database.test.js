@@ -64,6 +64,22 @@ async function clearGuests() {
   await exec("delete from archive.guest_throttle");
 }
 after(() => db.close());
+test("카드 평점은 공개 리뷰의 전체 만족도가 있는 인원만 집계한다", async () => {
+  await db.exec("begin");
+  try {
+    await exec(`insert into archive.reviews(sid,owner,guest,nickname,role,title,body,spoiler,overall,admin_hidden)
+      values (1,$1,false,'가을','PL','제목','본문',false,4.5,false),
+             (1,$1,false,'가을','PL','제목','본문',false,null,false),
+             (1,$1,false,'가을','PL','제목','본문',false,1,true)`, [alice]);
+    const cards = await value("select public.catalog()");
+    const rated = cards.find(c => c.id === 1), empty = cards.find(c => c.id === 2);
+    assert.deepEqual([rated.review_count, rated.rating_count, rated.rating], [2, 1, 4.5]);
+    assert.deepEqual([empty.rating_count, empty.rating], [0, null]);
+  } finally {
+    await db.exec("rollback");
+  }
+});
+
 test("공개 카탈로그, 원본 테이블 및 쓰기 RPC 권한", async () => {
   await db.exec("set role anon");
   assert.equal((await value("select public.catalog()")).length, 6);

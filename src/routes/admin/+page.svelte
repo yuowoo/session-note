@@ -175,7 +175,7 @@
     <label
       >공개 개요<textarea maxlength="700" bind:value={intro}
       ></textarea></label
-    ><label>기타 기존 태그 (쉼표로 구분)<input bind:value={tags} /></label><label
+    ><label>장르 (쉼표로 구분)<input bind:value={tags} /></label><label
       >기본 표지<select bind:value={art}
         >{#each ["등대", "우편국", "이끼 숲", "천문대", "유리 바다", "낙엽 역"] as t, i}<option
             value={i}>{t}</option
