@@ -1,12 +1,18 @@
 <script lang="ts">
   import RatingInput from "./RatingInput.svelte";
   import { createEventDispatcher } from "svelte";
-  import { detail, rpc, demo, session, profile, refreshCards, friendly } from "./api";
+  import { detail, rpc, demo, profile, refreshCards, friendly, guestDenied } from "./api";
   import type { Detail, Review, SectionDraft } from "./model";
   import {reviewRole} from "./model";
   export let data: Detail;
   export let review: Review | null = null;
   export let initialSections:SectionDraft[]=[];
+  // 비회원 글 수정: Scenario에서 guest_check_review로 확인한 비밀번호
+  export let guestPassword = "";
+  $: asGuest = review ? review.guest : !$profile;
+  // trap은 honeypot. 사람은 볼 수 없는 칸이라 값이 있으면 자동 입력으로 봅니다.
+  let password = "", trap = "";
+  const openedAt = Date.now(), minWriteMs = 5000;
   let sections=initialSections.map(section=>({...section}));
   let overall = review?.rating ?? undefined;
   let handout:number|null=review?.ho??null;
@@ -21,16 +27,25 @@
     tags: number[] = [...(review?.tags ?? [])],
     busy = false,
     error = "";
+  function guestBlock() {
+    if (trap) return "저장하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.";
+    const wait = minWriteMs - (Date.now() - openedAt);
+    if (wait > 0) return `작성 시간이 너무 짧아요. ${Math.ceil(wait / 1000)}초 뒤에 다시 저장해 주세요.`;
+    if (!review && new TextEncoder().encode(password).length > 72)
+      return "비밀번호는 72바이트 이하로 입력해 주세요. 한글은 약 24자까지예요.";
+    return "";
+  }
   async function submit() {
+    error = asGuest ? guestBlock() : "";
+    if (error) return;
     busy = true;
-    error = "";
     try {
       const activePoints = Object.fromEntries(
         data.criteria.filter(k => !k.kp_only || role === "KP")
           .filter((k) => points[k.id] != null)
           .map((k) => [k.id, points[k.id]]),
       );
-      await rpc("save_titled_review", {
+      const args = {
         s: data.card.id,
         r: review?.id ?? null,
         nick,
@@ -43,7 +58,12 @@
         sections:sections.map(s=>s.body),
         titles:sections.map(s=>s.title),
         tags,
-      });
+      };
+      if (asGuest) {
+        const saved = await rpc<number | null>("guest_save_review", { ...args, pw: review ? guestPassword : password });
+        // null은 비밀번호 오류·글 없음. 요청 제한은 예외로 와서 아래 catch에서 다른 문구로 안내합니다.
+        if (saved == null) { error = guestDenied; return; }
+      } else await rpc("save_titled_review", args);
       dispatch("saved");
       await refreshCards();
     } catch (e) {
@@ -56,15 +76,11 @@
 
 <form class="panel stack" on:submit|preventDefault={submit}>
   <h2>{review ? "리뷰 수정" : "리뷰 작성"}</h2>
-  {#if !$session}<div class="notice">
-      {$demo
-        ? "공개 견본에서는 작성 양식을 살펴볼 수 있어요."
-        : "로그인하거나 이메일 일회용 인증을 마치면 작성할 수 있어요."}
-      <a href={"#/login?to=" + data.card.id}>로그인 · 이메일 인증</a>
-    </div>{:else if !$profile || review?.guest}<p class="notice">
-      비회원 리뷰 한 건을 저장하거나 삭제할 때마다 새 이메일 인증이 필요해요. <a
-        href={"#/login?to=" + data.card.id}>다시 인증</a
-      >
+  {#if $demo}<p class="notice">공개 견본에서는 작성 양식을 살펴볼 수 있어요.</p>
+  {:else if asGuest && review}<p class="notice">비회원 리뷰를 수정하고 있어요.</p>
+  {:else if asGuest}<p class="notice">
+      비회원으로 작성해요. 닉네임과 비밀번호로 나중에 수정·삭제할 수 있어요. 회원으로 쓰려면
+      <a href={"#/login?to=" + data.card.id}>로그인</a>해 주세요.
     </p>{/if}
   <div class="formgrid">
     <label>닉네임<input required maxlength="30" bind:value={nick} /></label
@@ -76,6 +92,10 @@
       ></label
     >
   </div>
+  {#if asGuest && !review}<label>비밀번호 · 수정·삭제용, 4자 이상<input type="password" required minlength="4" autocomplete="new-password" bind:value={password} /></label>{/if}
+  {#if asGuest}<div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+      <label>웹사이트<input name="website" tabindex="-1" autocomplete="off" bind:value={trap} /></label>
+    </div>{/if}
   {#if allowHo}<label>{role==="KP"?"GMPC 참여 HO":"참여 HO"}<select bind:value={handout}><option value={null}>선택하지 않음</option>{#each Array.from({length:data.card.players},(_,i)=>i+1) as n}<option value={n}>{reviewRole(role,n)}</option>{/each}</select></label>{/if}
   <RatingInput name="overall" title="전체 만족도 · 필수" description="이번 플레이에 전반적으로 얼마나 만족했나요?" required bind:value={overall} />
   <fieldset class="detail-inputs">
@@ -125,7 +145,7 @@
   {#if error}<p role="alert">{error}</p>{/if}
   <div class="actions">
     <button type="button" on:click={() => dispatch("cancel")}>취소</button
-    ><button class="primary" disabled={busy || !$session}
+    ><button class="primary" disabled={busy || $demo}
       >{busy ? "저장 중…" : "리뷰 저장"}</button
     >
   </div>

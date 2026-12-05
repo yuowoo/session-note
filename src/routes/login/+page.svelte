@@ -50,12 +50,6 @@
           return;
         }
         current = res.data.session;
-      } else if (mode === "비회원 인증") {
-        const res = await auth.signInWithOtp({ email });
-        if (res.error) throw res.error;
-        sent = true;
-        note = "이메일에 도착한 일회용 코드를 입력해 주세요.";
-        return;
       } else if (mode === "회원가입") {
         const res = await auth.signUp({
           email,
@@ -76,7 +70,7 @@
       }
       session.set(current);
       await loadProfile();
-      if (mode !== "비회원 인증" && !(await rpc("me"))) {
+      if (!(await rpc("me"))) {
         await rpc("profile_save", {
           nick: current?.user.user_metadata.nickname || nickname || "탐사자",
         });
@@ -113,9 +107,8 @@
   {#if $demo}<p class="notice">
       공개 견본 모드입니다. Supabase 연결 후 계정 기능을 사용할 수 있어요.
     </p>{/if}
-  {#if mode!=="비회원 인증"}<button class="primary" disabled={busy || $demo} on:click={()=>socialLogin("google")}>Google로 계속하기</button>
-    {#if naverEnabled}<button disabled={busy || $demo} on:click={()=>socialLogin("custom:naver")}>네이버로 계속하기</button>{/if}
-  {/if}
+  <button class="primary" disabled={busy || $demo} on:click={()=>socialLogin("google")}>Google로 계속하기</button>
+  {#if naverEnabled}<button disabled={busy || $demo} on:click={()=>socialLogin("custom:naver")}>네이버로 계속하기</button>{/if}
   {#if mode!=="로그인"}<p class="notice">현재 기본 발송 서비스는 프로젝트 팀 주소로만 인증 메일을 보내며, 프로젝트 전체에서 시간당 2통까지 발송할 수 있어요. 일반 사용자는 위의 소셜 로그인 버튼을 이용해 주세요.</p>{/if}
   <form class="stack" on:submit|preventDefault={submit}>
     <label
@@ -144,7 +137,7 @@
       >
     {:else}{#if mode === "회원가입"}<label
           >닉네임<input required maxlength="30" bind:value={nickname} /></label
-        >{/if}{#if mode !== "비회원 인증"}<label
+        >{/if}<label
           >비밀번호<input
             type="password"
             required
@@ -154,10 +147,7 @@
               : "current-password"}
             bind:value={password}
           /></label
-        >{:else}<small
-          >코드 한 번으로 리뷰 한 건을 작성·수정·삭제할 수 있어요. 수정·삭제에는
-          작성 당시 이메일을 사용하세요.</small
-        >{/if}{/if}
+        >{/if}
     {#if err}<p role="alert">{err}</p>{/if}{#if note}<p role="status">
         {note}
       </p>{/if}<button class="primary" disabled={busy || $demo}
@@ -165,9 +155,7 @@
         ? "처리 중…"
         : sent
           ? "코드 확인"
-          : mode === "비회원 인증"
-            ? "인증 코드 받기"
-            : mode}</button
+          : mode}</button
     >
   </form>
 </section>
