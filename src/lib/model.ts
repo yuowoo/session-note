@@ -138,3 +138,28 @@ export function reviewRole(role:string,ho?:number|null){
   return ho ? label + " · HO" + ho : label;
 }
 export interface SectionDraft {title:string;body:string}
+
+// save_titled_review·guest_save_review에 보내는 인자. 이름이 RPC 매개변수와 같아야 합니다(PostgREST는 이름으로 호출).
+// 비회원 저장은 여기에 pw를 더해 guest_save_review로 보냅니다. tests/database.test.js가 이 함수로 두 RPC를 직접 호출해 확인합니다.
+export interface ReviewInput {
+  sid: number; rid: number | null; nick: string; role: string;
+  title: string; body: string; hidden: boolean;
+  points: Record<string, number | undefined>; handout: number | null;
+  sections: SectionDraft[]; tags: number[];
+}
+export function reviewArgs(input: ReviewInput) {
+  return {
+    s: input.sid,
+    r: input.rid,
+    nick: input.nick,
+    side: input.role,
+    heading: input.title,
+    content: input.body,
+    hidden: input.hidden,
+    points: input.points,
+    handout: input.handout,
+    sections: input.sections.map(s => s.body),
+    titles: input.sections.map(s => s.title),
+    tags: input.tags,
+  };
+}

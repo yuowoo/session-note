@@ -30,7 +30,8 @@
     percent,
     date,
   } from "./model";
-  import SpoilerSection from "./SpoilerSection.svelte";
+  import ReviewBody from "./ReviewBody.svelte";
+  import { loadEditor } from "./editor-loader";
   let editSections:SectionDraft[]=[];
   import ReviewForm from "./ReviewForm.svelte";
   import Room from "./Room.svelte";
@@ -208,7 +209,9 @@
     </div>
     <div class="sectionhead">
       <h2>플레이 리뷰 <em>{rows.length}</em></h2>
-      <button class="primary" on:click={() => run(() => openForm())}
+      <!-- 작성 폼의 편집기 청크를 미리 받아 둡니다. 실패해도 폼을 열 때 다시 시도합니다. -->
+      <button class="primary" on:pointerenter={() => loadEditor().catch(() => {})} on:focus={() => loadEditor().catch(() => {})}
+        on:click={() => run(() => openForm())}
         ><Icon name="pen" size={16} />리뷰 작성</button
       >
     </div>
@@ -315,7 +318,9 @@
               document.getElementById("spoiler-toggle-"+r.id)?.focus({preventScroll:true});
             })}><Icon name="lock" size={16} />스포일러가 포함된 리뷰 보기</button>
         {:else}<h3>{expanded[r.id]?.title ?? r.title}</h3>
-          <p class="body">{expanded[r.id]?.body ?? r.body}</p>
+          <!-- 본문 안 [[spoiler]] 자리에 부분 스포일러를 놓습니다. 전체 스포일러 리뷰는 펼친 뒤에만 여기까지 옵니다. -->
+          <ReviewBody body={expanded[r.id]?.body ?? r.body} sectionIds={r.section_ids ?? []}
+            sectionTitles={expanded[r.id]?.section_titles ?? r.section_titles} />
           {#if r.spoiler}<button id={"spoiler-toggle-"+r.id} class="textbutton" aria-expanded="true"
               on:click={async () => {
                 delete expanded[r.id];
@@ -324,9 +329,6 @@
                 document.getElementById("spoiler-toggle-"+r.id)?.focus({preventScroll:true});
               }}>스포일러 다시 가리기</button
             >{/if}{/if}
-        {#if !r.spoiler || expanded[r.id]}
-          {#each r.section_ids??[] as sectionId,i (sectionId)}<SpoilerSection {sectionId} title={(expanded[r.id]?.section_titles??r.section_titles)?.[i]||"스포일러 "+(i+1)}/>{/each}
-        {/if}
         {#if r.tags.length}<div class="minitags">
           {#each r.tags as k}<small
               >{data.keywords.find((t) => t.id === k)?.icon} {data.keywords.find((t) => t.id === k)?.label}</small

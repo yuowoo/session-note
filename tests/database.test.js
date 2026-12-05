@@ -2,6 +2,8 @@ import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { reviewArgs } from "../src/lib/model.ts";
+import { reviewDoc, splitReview } from "../src/lib/editor-markdown.ts";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 const db = new PGlite({ extensions: { pgcrypto } });
 const alice = "00000000-0000-4000-8000-000000000001",
@@ -799,4 +801,63 @@ test("통합 콘텐츠 관리: 비공개 계층, 복구, 수정, 영구 삭제�
   assert.deepEqual([impact.reviews,impact.comments,impact.messages,impact.admissions],[1,1,1,1]);
   await act("scenario",s,"purge",{},impact);await assert.rejects(get("scenario",s));
   await assert.rejects(get("review",child));
+});
+
+// 리치 편집기 이후에도 화면의 저장 인자(reviewArgs)로 두 RPC를 이름 기반으로 그대로 호출할 수 있어야 합니다(PostgREST와 같은 방식).
+async function callNamed(name, args) {
+  const keys = Object.keys(args);
+  const params = keys.map((k) => (k === "points" ? JSON.stringify(args[k]) : args[k]));
+  return value(`select public.${name}(${keys.map((k, i) => `${k}=>$${i + 1}`).join(",")})`, params);
+}
+test("서식 편집기 저장 인자로 비회원(비밀번호)·회원 리뷰 저장, 마크다운 원문 보존", async () => {
+  await clearGuests();
+  const body = "## 장면\n\n**굵게** <script>alert(1)</script>\n\n- 목록";
+  const input = { sid: 1, rid: null, nick: "서식손님", role: "PL", title: "서식 제목", body, hidden: false,
+    points: { overall: 4 }, handout: null, sections: [{ title: "HO 비밀", body: "> 숨긴 *내용*" }], tags: [] };
+  await anon("198.51.100.77");
+  const g = await callNamed("guest_save_review", { ...reviewArgs(input), pw: "비밀번호1" });
+  assert.ok(g);
+  let row = (await value("select public.review_feed(1)")).find((r) => r.id === g);
+  assert.equal(row.guest, true);
+  assert.equal(row.title, "서식 제목");
+  assert.equal(row.body, body);
+  assert.deepEqual(row.section_titles, ["HO 비밀"]);
+  assert.doesNotMatch(JSON.stringify(row), /숨긴/);
+  assert.equal(await value("select public.open_review_section($1)", [row.section_ids[0]]), "> 숨긴 *내용*");
+  // 수정: 틀린 비밀번호는 null, 맞으면 같은 id
+  const edit = reviewArgs({ ...input, rid: g, body: "고친 **본문**", sections: [] });
+  assert.equal(await callNamed("guest_save_review", { ...edit, pw: "틀림" }), null);
+  assert.equal(await callNamed("guest_save_review", { ...edit, pw: "비밀번호1" }), g);
+  row = (await value("select public.review_feed(1)")).find((r) => r.id === g);
+  assert.equal(row.body, "고친 **본문**");
+  assert.deepEqual(row.section_ids, []);
+  assert.equal(await value("select public.guest_remove_review($1,$2)", [g, "비밀번호1"]), true);
+  // 회원 경로(save_titled_review)도 같은 인자 이름으로 저장
+  await login(alice);
+  const m = await callNamed("save_titled_review", reviewArgs({ ...input, nick: "탐사자", hidden: true }));
+  assert.equal((await value("select public.open_review($1)", [m])).body, body);
+  await exec("select public.remove_review($1)", [m]);
+  await clearGuests();
+});
+test("인라인 스포일러 블록: 비회원 저장 후 body에는 마커만, 섹션은 펼칠 때만 조회", async () => {
+  await clearGuests();
+  const publicBody = "공개 앞\n\n[[spoiler]]\n\n공개 뒤";
+  const doc = reviewDoc("블록 제목", publicBody, [{ title: "HO2 정체", body: "**쌍둥이**였다" }]);
+  const saved = splitReview(doc);
+  assert.equal(saved.body, publicBody);
+  const input = { sid: 1, rid: null, nick: "블록손님", role: "PL", ...saved, hidden: false,
+    points: { overall: 3.5 }, handout: null, tags: [] };
+  await anon("198.51.100.78");
+  const g = await callNamed("guest_save_review", { ...reviewArgs(input), pw: "블록비번" });
+  const row = (await value("select public.review_feed(1)")).find((r) => r.id === g);
+  assert.equal(row.body, publicBody);
+  assert.deepEqual(row.section_titles, ["HO2 정체"]);
+  assert.doesNotMatch(JSON.stringify(row), /쌍둥이/);
+  assert.equal(await value("select public.open_review_section($1)", [row.section_ids[0]]), "**쌍둥이**였다");
+  // 다시 열어 저장해도 같은 값(수정 경로)
+  const reopened = splitReview(reviewDoc(row.title, row.body, [{ title: "HO2 정체", body: "**쌍둥이**였다" }]));
+  assert.deepEqual(reopened, saved);
+  assert.equal(await callNamed("guest_save_review", { ...reviewArgs({ ...input, ...reopened, rid: g }), pw: "블록비번" }), g);
+  assert.equal(await value("select public.guest_remove_review($1,$2)", [g, "블록비번"]), true);
+  await clearGuests();
 });

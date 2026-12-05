@@ -1,9 +1,11 @@
 <script lang="ts">
   import RatingInput from "./RatingInput.svelte";
+  import RichEditor from "./RichEditor.svelte";
+  import { charCount, draftProblem, TITLE_MAX, BODY_MAX, SECTION_MAX } from "./markdown";
   import { createEventDispatcher } from "svelte";
   import { detail, rpc, demo, profile, refreshCards, friendly, guestDenied } from "./api";
   import type { Detail, Review, SectionDraft } from "./model";
-  import {reviewRole} from "./model";
+  import {reviewRole, reviewArgs} from "./model";
   export let data: Detail;
   export let review: Review | null = null;
   export let initialSections:SectionDraft[]=[];
@@ -13,7 +15,9 @@
   // trap은 honeypot. 사람은 볼 수 없는 칸이라 값이 있으면 자동 입력으로 봅니다.
   let password = "", trap = "";
   const openedAt = Date.now(), minWriteMs = 5000;
-  let sections=initialSections.map(section=>({...section}));
+  // 부분 스포일러는 편집기 본문 안의 스포일러 블록입니다. 블록 내용은 sections·titles로, body에는 [[spoiler]] 마커만 남습니다.
+  let sections:SectionDraft[]=initialSections.map(section=>({...section}));
+  const count=(v:number)=>v.toLocaleString("ko-KR");
   let overall = review?.rating ?? undefined;
   let handout:number|null=review?.ho??null;
   $: allowHo=data.card.ho_scope ? !['unknown','none'].includes(data.card.ho_scope) : data.card.tags.includes('은닉 HO');
@@ -36,7 +40,7 @@
     return "";
   }
   async function submit() {
-    error = asGuest ? guestBlock() : "";
+    error = draftProblem({ title: heading, body: content, sections }) || (asGuest ? guestBlock() : "");
     if (error) return;
     busy = true;
     try {
@@ -45,20 +49,19 @@
           .filter((k) => points[k.id] != null)
           .map((k) => [k.id, points[k.id]]),
       );
-      const args = {
-        s: data.card.id,
-        r: review?.id ?? null,
+      const args = reviewArgs({
+        sid: data.card.id,
+        rid: review?.id ?? null,
         nick,
-        side: role,
-        heading,
-        content,
+        role,
+        title: heading,
+        body: content,
         hidden,
         points: { ...activePoints, overall },
-        handout:allowHo?handout:null,
-        sections:sections.map(s=>s.body),
-        titles:sections.map(s=>s.title),
+        handout: allowHo ? handout : null,
+        sections,
         tags,
-      };
+      });
       if (asGuest) {
         const saved = await rpc<number | null>("guest_save_review", { ...args, pw: review ? guestPassword : password });
         // null은 비밀번호 오류·글 없음. 요청 제한은 예외로 와서 아래 catch에서 다른 문구로 안내합니다.
@@ -111,21 +114,21 @@
       {/each}
     </div>
   </fieldset>
-  <label>후기 제목<input maxlength="100" required bind:value={heading} /></label
-  ><label
-    >{hidden?"후기 본문":"공개 후기"}<textarea rows="5" maxlength="5000" required bind:value={content}
-    ></textarea></label
-  ><label class="check"
+  <div class="rich-field">
+    <span class="rich-label">{hidden ? "후기 제목과 본문" : "후기 제목과 공개 후기"}</span>
+    <RichEditor mode="review" label={(hidden ? "후기 제목과 본문" : "후기 제목과 공개 후기") + ". 첫 줄이 제목이에요."}
+      bind:title={heading} bind:body={content} bind:sections />
+    <small class="rich-count" aria-live="polite">첫 줄이 제목이에요.
+      <span class:over={charCount(heading) > TITLE_MAX}>제목 {count(charCount(heading))}/{TITLE_MAX}</span> ·
+      <span class:over={charCount(content) > BODY_MAX}>본문 {count(charCount(content))}/{count(BODY_MAX)}</span>
+      · 굵게·목록 같은 서식 기호도 글자 수에 포함돼요.
+      {#if sections.length}<br /><span class:over={sections.length > SECTION_MAX}>스포일러 블록 {sections.length}/{SECTION_MAX}</span>
+        {#each sections as section, i}{#if charCount(section.body) > BODY_MAX} · <span class="over">스포일러 {i + 1} 내용 {count(charCount(section.body))}/{count(BODY_MAX)}</span>{/if}{/each}{/if}</small>
+    <small class="muted">툴바의 ‘스포일러’로 본문 중간에 접히는 스포일러 블록을 넣을 수 있어요. 블록 내용은 독자가 펼칠 때만 불러와요.</small>
+  </div>
+  <label class="check"
     ><input type="checkbox" bind:checked={hidden} />제목과 후기 본문도 스포일러로 숨기기</label
   >
-  <fieldset class="stack"><legend>부분 스포일러</legend>
-    {#each sections as _,i}
-      <label>스포일러 {i+1} 제목 (선택)<input maxlength="100" placeholder="예: HO3의 은닉 스포일러" bind:value={sections[i].title}/><small>접힌 상태에서도 보이는 제목이에요.</small></label>
-      <label>스포일러 {i+1} 내용<textarea rows="3" required maxlength="5000" bind:value={sections[i].body}></textarea></label>
-      <button class="fit" type="button" on:click={()=>sections=sections.filter((_,j)=>i!==j)}>스포일러 {i+1} 삭제</button>
-    {/each}
-    <button class="fit" type="button" on:click={()=>sections=[...sections,{title:'',body:''}]}>＋ 스포일러 추가</button>
-  </fieldset>
   <fieldset>
     <legend>리뷰 키워드 · 복수 선택</legend
     >
