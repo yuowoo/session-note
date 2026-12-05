@@ -1,7 +1,8 @@
 <script lang="ts">
   import ScenarioMeta from "$lib/ScenarioMeta.svelte";
   import Cover from "$lib/Cover.svelte";
-  import Stars from "$lib/Stars.svelte";
+  import ScenarioBadges from "$lib/ScenarioBadges.svelte";
+  import ScenarioTags from "$lib/ScenarioTags.svelte";
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
   import { parties, structures, matchesScenario } from "$lib/scenario-search";
@@ -102,9 +103,9 @@
   <div class="cardgrid">
     {#each rows as c}<a class="card" href={"#/scenario/" + c.id}
         ><div class="thumb">
-          <Cover card={c} /><span
-            >{c.system_name}</span
-          >
+          <Cover card={c} />
+          <ScenarioBadges rule={c.system_name} score={c.rating}
+            voters={c.rating_count ?? (c.rating == null ? 0 : c.review_count)} onCover/>
         </div>
         <div class="cardbody">
           <div class="card-titles">
@@ -113,19 +114,7 @@
           </div>
           {#if c.catchphrase?.trim()}<p class="card-catchphrase">{c.catchphrase}</p>{/if}
           <ScenarioMeta card={c}/>
-          <div class="cardfoot">
-            <div class="minitags">
-              {#if c.tags.includes("은닉 HO")}<small class="structure">은닉 HO</small>{/if}
-              {#each c.tags.filter(t => t !== "은닉 HO" && structures.includes(t)) as t}
-                <small class="structure">{t}</small>
-              {/each}
-              {#each c.tags.filter(t => !structures.includes(t)) as t}<small>{t}</small>{/each}
-            </div>
-            <span class="rating"
-              ><Stars score={c.rating} aggregate />
-              <small>{c.rating_count ?? (c.rating == null ? 0 : c.review_count)}명</small></span
-            >
-          </div>
+          {#if c.tags.length}<div class="cardfoot"><ScenarioTags tags={c.tags}/></div>{/if}
         </div></a
       >{/each}
   </div>

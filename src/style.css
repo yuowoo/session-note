@@ -335,18 +335,6 @@ em {
   height: 100%;
   object-fit: cover;
 }
-.thumb > span {
-  position: absolute;
-  left: 0.8rem;
-  top: 0.75rem;
-  background: #fcfaf0ed;
-  color: #354137;
-  border: 1px solid #ffffff80;
-  border-radius: 4px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  padding: 0.2rem 0.45rem;
-}
 .cardbody {
   flex: 1;
   display: flex;
@@ -402,13 +390,6 @@ em {
   color: #4e5a4d;
   padding: 0.18rem 0.42rem;
   border-radius: 4px;
-}
-.cardfoot .minitags .structure {
-  background: #f3e5e9;
-  color: #674452;
-}
-.cardfoot .minitags small {
-  overflow-wrap: anywhere;
 }
 .cardfoot {
   flex-wrap: wrap;
@@ -867,9 +848,6 @@ html { scrollbar-gutter: stable; }
 .scenario-notes summary { cursor: pointer; font-weight: 650; }
 .scenario-notes p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.65; }
 .scenario-notes h2 { font-size: 1rem; margin: 0; }
-.scenario-notes ul { list-style: none; margin: .4rem 0 0; padding: 0; }
-.scenario-notes li { overflow-wrap: anywhere; }
-.scenario-notes a { color: #205fa4; text-decoration: underline; }
 .link-editor { min-width: 0; }
 .link-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr) auto; gap: .6rem; align-items: end; margin-bottom: .75rem; }
 @media(max-width: 600px) { .link-row { grid-template-columns: minmax(0,1fr); } .link-row button { justify-self: start; } }

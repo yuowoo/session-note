@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ScenarioBadges from "$lib/ScenarioBadges.svelte";
+  import ScenarioTags from "$lib/ScenarioTags.svelte";
+
   import ScenarioIntro from "./ScenarioIntro.svelte";
   import ReviewOptions from "./ReviewOptions.svelte";
   import ReviewActivity from "./ReviewActivity.svelte";
@@ -142,30 +145,19 @@
 {#if data}<section class="detailhead">
     <Cover card={data.card} />
     <div>
-      <div class="kicker">{data.card.system_name}</div>
+      <ScenarioBadges rule={data.card.system_name} score={data.card.rating} voters={overallVoters}/>
         <div class="card-titles">
         <h1>{data.card.title}</h1> {#if data.card.translation}
         <p class="translation">{data.card.translation}</p>{/if}
       </div>
       {#if data.card.catchphrase}<p class="catchphrase">{data.card.catchphrase}</p>{/if}
-      <ScenarioMeta card={data.card} showTextTime/>
-      {#if data.card.tags.length}<div class="minitags">
-        {#each data.card.tags as t}<small>{t}</small>{/each}
-      </div>{/if}
+      <ScenarioMeta card={data.card} detailed/>
+      <ScenarioTags tags={data.card.tags}/>
     </div>
   </section>
-  {#if data.card.intro.trim() || data.card.links?.length}
+  {#if data.card.intro.trim()}
     <section class="scenario-notes panel">
-      {#if data.card.intro.trim()}
-        {#key data.card.id}<ScenarioIntro intro={data.card.intro}/>{/key}
-      {/if}
-      {#if data.card.links?.length}
-        <div><h2>관련 링크</h2><ul>
-          {#each data.card.links as link}
-            <li>{link.name} <span aria-hidden="true">🔗</span> : <a href={link.url} target="_blank" rel="noopener noreferrer">{link.url}</a></li>
-          {/each}
-        </ul></div>
-      {/if}
+      {#key data.card.id}<ScenarioIntro intro={data.card.intro}/>{/key}
     </section>
   {/if}
   <div class="tabs">
