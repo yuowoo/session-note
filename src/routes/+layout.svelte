@@ -1,0 +1,116 @@
+<script lang="ts">
+  import {get} from "svelte/store";
+  import { onMount } from "svelte";
+  import { navigating, page } from "$app/stores";
+  import {
+    db,rpc,
+    demo,
+    session,
+    profile,
+    loadProfile,
+    initializeCatalog,
+    friendly,
+  } from "$lib/api";
+  import Icon from "$lib/Icon.svelte";
+  import "../style.css";
+  let ready = false,
+    err = "";
+  async function init() {
+    err = "";
+    try {
+      await initializeCatalog();
+      if (db && !$demo) {
+        const params=new URLSearchParams(location.search);
+        const code=params.get("code");
+        if(params.has("error") || location.hash.startsWith("#error=")){
+          history.replaceState(history.state,"","/#/login");
+          throw Error("Google 로그인이 완료되지 않았어요. 다시 로그인해 주세요.");
+        }
+        if(code){
+          const result=await db.auth.exchangeCodeForSession(code);
+          history.replaceState(history.state,"","/");
+          if(result.error)throw Error("로그인 요청이 만료됐어요. 로그인 화면에서 다시 시도해 주세요.");
+        }
+        const { data, error } = await db.auth.getSession();
+        if (error) throw error;
+        session.set(data.session);
+        await loadProfile();
+        const destination=sessionStorage.getItem("afterroll-google-return");
+        if(data.session && destination && (code || data.session.user.app_metadata.provider==="google")){
+          if(!get(profile)){await rpc("profile_save",{nick:"탐사자"});await loadProfile()}
+          sessionStorage.removeItem("afterroll-google-return");
+          location.hash=/^#\/scenario\/\d+$/.test(destination)?destination:"#/me";
+        }
+      }
+      ready = true;
+    } catch (e) {
+      err = friendly(e);
+    }
+  }
+  onMount(() => {
+    let live = true;
+    const sub = db?.auth.onAuthStateChange((_event, s) => {
+      if ($demo) return;
+      session.set(s);
+      if (!s) profile.set(null);
+      setTimeout(() => {
+        if (live) loadProfile().catch((e) => (err = friendly(e)));
+      }, 0);
+    });
+    init();
+    return () => {
+      live = false;
+      sub?.data.subscription.unsubscribe();
+    };
+  });
+</script>
+
+<svelte:head
+  ><title>세션노트 · TRPG 시나리오 아카이브</title><meta
+    name="description"
+    content="TRPG 시나리오를 탐색하고 세션이 끝난 뒤의 감상을 기록하세요."
+  /></svelte:head
+>
+<a
+  class="skip"
+  href="#main"
+  on:click|preventDefault={() => document.getElementById("main")?.focus()}
+  >본문으로 이동</a
+>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#/"
+      ><span class="logo"><Icon name="notebook" size={35} /></span>세션노트</a
+    >
+    <nav aria-label="주 메뉴">
+      <a class:active={$page.url.pathname === "/"} href="#/">시나리오 탐색</a><a
+        class:active={$page.url.pathname === "/me"}
+        href="#/me">내 리뷰</a
+      >{#if $profile?.admin}<a href="#/admin">관리</a>{/if}
+    </nav>
+    <a class="account" href={$session ? "#/me" : "#/login"}
+      ><Icon name="user" size={16} />{$profile?.nickname ??
+        ($session ? "내 계정" : "로그인")}</a
+    >
+  </div>
+</header>
+{#if $navigating}<div class="progress" role="status">이동 중…</div>{/if}
+<main class="wrap" id="main" tabindex="-1">
+  {#if ready && $demo && db}<p class="setupnotice">
+      운영 DB 준비 중 · 지금은 예시 리뷰를 읽을 수 있습니다.
+    </p>{/if}
+  {#if err}<section class="panel" role="alert">
+      <h2>자료를 불러올 수 없어요</h2>
+      <p>{err}</p>
+      <button on:click={init}>다시 시도</button> <button on:click={()=>{location.hash="/login";location.reload()}}>로그인 화면</button>
+    </section>{:else if !ready}<p role="status">
+      아카이브를 불러오는 중…
+    </p>{:else}<slot />{/if}
+</main>
+<footer class="wrap">
+  <span><Icon name="notebook" /> 세션노트</span><small
+    >{$demo
+      ? "공개 견본 · 창작 시나리오와 예시 리뷰"
+      : "TRPG 시나리오 리뷰 아카이브"}</small
+  >
+</footer>

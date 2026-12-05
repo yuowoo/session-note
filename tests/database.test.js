@@ -1,0 +1,655 @@
+import { before, after, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+const db = new PGlite();
+const alice = "00000000-0000-4000-8000-000000000001",
+  bob = "00000000-0000-4000-8000-000000000002";
+let rid, mid, guestId;
+async function exec(sql, params = []) {
+  return (await db.query(sql, params)).rows;
+}
+async function value(sql, params = []) {
+  return Object.values((await exec(sql, params))[0])[0];
+}
+async function login(
+  id,
+  method = "password",
+  sid = crypto.randomUUID(),
+  age = 0,
+) {
+  await db.exec("reset role");
+  await value("select set_config('request.jwt.claims',$1,false)", [
+    JSON.stringify({
+      sub: id,
+      session_id: sid,
+      amr: [{ method, timestamp: Math.floor(Date.now() / 1000) - age }],
+    }),
+  ]);
+  await db.exec("set role authenticated");
+}
+async function write(r = null, points = { 5: 4, 7: 5 }, tags = [1, 2]) {
+  return value(
+    "select public.write_review(1,$1,'물결','PL','비밀 제목','비밀 본문',true,$2,$3)",
+    [r, JSON.stringify({overall:r == null ? 4.5 : 2.5, ...points}), tags],
+  );
+}
+before(async () => {
+  await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.jwt() returns jsonb language sql stable as $$select nullif(current_setting('request.jwt.claims',true),'')::jsonb$$;create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;grant usage on schema auth to anon,authenticated;
+ create schema realtime;create table realtime.messages(extension text);alter table realtime.messages enable row level security;create function realtime.topic() returns text language sql as $$select current_setting('realtime.topic',true)$$;create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$select null::void$$;`);
+  for (const file of (await readdir("supabase/migrations")).sort())
+    await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
+  await exec("insert into auth.users values($1),($2)", [alice, bob]);
+});
+after(() => db.close());
+test("공개 카탈로그, 원본 테이블 및 쓰기 RPC 권한", async () => {
+  await db.exec("set role anon");
+  assert.equal((await value("select public.catalog()")).length, 6);
+  await assert.rejects(
+    exec("select * from archive.reviews"),
+    /permission denied/,
+  );
+  await assert.rejects(write(), /permission denied/);
+  await assert.rejects(exec("select public.room_read(1)"), /permission denied/);
+});
+test("회원 리뷰와 선택 평가, 스포일러 제목·본문 분리", async () => {
+  await login(alice);
+  await exec("select public.profile_save('탐사자')");
+  rid = await write();
+  const [entry] = await value("select public.review_list(1)");
+  assert.equal(entry.title, null);
+  assert.equal(entry.body, null);
+  assert.equal(entry.owned, true);
+  assert.equal(
+    (await value("select public.open_review($1)", [rid])).title,
+    "비밀 제목",
+  );
+  const d = await value("select public.scenario_detail(1)");
+  assert.equal(d.card.rating, 4.5);
+  assert.equal(d.criteria[1].voters, 0);
+  assert.equal(d.criteria[1].average, null);
+  assert.equal(d.keywords[0].hits, 1);
+});
+test("타인 수정·삭제 차단 및 미동의 방 차단", async () => {
+  await login(bob);
+  await exec("select public.profile_save('다른 탐사자')");
+  await assert.rejects(write(rid));
+  await assert.rejects(exec("select public.remove_review($1)", [rid]));
+  assert.equal(await value("select public.room_read(1)"), null);
+  await assert.rejects(exec("select public.room_post(1,'내용')"));
+});
+test("수정 집계 갱신 및 잘못된 점수의 전체 롤백", async () => {
+  await login(alice);
+  await write(rid, { 6: 0.5, 7: 4.5 }, [4]);
+  await assert.rejects(write(rid, { 6: 3.25 }));
+  await assert.rejects(write(rid, { 6: -0.5 }));
+  await assert.rejects(write(rid, { 5: 6 }, [1]));
+  let d = await value("select public.scenario_detail(1)");
+  assert.equal(d.card.rating, 2.5);
+  assert.equal(d.criteria[0].voters, 0);
+  assert.equal(d.keywords[0].id, 4);
+  assert.equal(d.keywords.find((t) => t.id === 1).hits, 0);
+});
+test("시나리오별 완주 동의, 회원만 읽기, 작성자 삭제, 회원 신고", async () => {
+  await login(alice);
+  await assert.rejects(exec("select public.room_join(1,false)"));
+  await exec("select public.room_join(1,true)");
+  await exec("select public.room_post(1,'완주자 메시지')");
+  mid = (await value("select public.room_read(1)"))[0].id;
+  assert.equal(await value("select public.room_read(2)"), null);
+  assert.equal(
+    await value("select public.can_receive_room('afterroll-room-1')"),
+    true,
+  );
+  await login(bob);
+  assert.equal(
+    await value("select public.can_receive_room('afterroll-room-1')"),
+    false,
+  );
+  await assert.rejects(exec("select public.room_delete($1)", [mid]));
+  await assert.rejects(
+    exec("select public.report_item(null,$1,'사유')", [mid]),
+  );
+  await exec("select public.room_join(1,true)");
+  await exec("select public.report_item(null,$1,'사유')", [mid]);
+  await assert.rejects(
+    exec("select public.report_item(null,$1,'사유')", [mid]),
+  );
+  await login(alice, "otp");
+  await assert.rejects(exec("select public.room_read(1)"));
+  assert.equal(
+    await value("select public.can_receive_room('afterroll-room-1')"),
+    false,
+  );
+  await login(alice);
+  await exec("select public.room_delete($1)", [mid]);
+  assert.deepEqual(await value("select public.room_read(1)"), []);
+});
+test("비회원 일회용 이메일 인증 재사용·만료·타인 소유권 검사", async () => {
+  await login(bob, "otp");
+  guestId = await write();
+  await assert.rejects(write(guestId), /이미 사용/);
+  await login(bob, "otp", crypto.randomUUID(), 800);
+  await assert.rejects(write(guestId), /인증/);
+  await login(alice, "otp");
+  await assert.rejects(write(guestId));
+  await login(bob, "password");
+  await assert.rejects(write(guestId));
+  await login(bob, "otp");
+  await write(guestId, {}, []);
+  await assert.rejects(
+    exec("select public.remove_review($1)", [guestId]),
+    /이미 사용/,
+  );
+  await login(bob, "otp");
+  await exec("select public.remove_review($1)", [guestId]);
+});
+test("키워드 제안·중복 방지, 관리자 승인과 시나리오 저장", async () => {
+  await login(alice);
+  await exec("select public.suggest_keyword('추리가 즐거워요','긍정')");
+  await assert.rejects(
+    exec("select public.suggest_keyword('추리가즐거워요','긍정')"),
+  );
+  await assert.rejects(exec("select public.moderation()"));
+  await db.exec("reset role");
+  await exec("update archive.profiles set admin=true where id=$1", [alice]);
+  await login(alice);
+  let mod = await value("select public.moderation()");
+  let k = mod.tags.find((k) => !k.approved);
+  await exec("select public.resolve_keyword($1,'approve')", [k.id]);
+  assert.ok(
+    (await value("select public.scenario_detail(1)")).keywords.some(
+      (t) => t.id === k.id,
+    ),
+  );
+  let s = await value(
+    "select public.save_scenario_info(null,'새 시나리오','기타',3,'공개 소개',2,array['숲','숲'])",
+  );
+  assert.deepEqual(
+    (await value("select public.scenario_detail($1)", [s])).card.tags,
+    ["숲"],
+  );
+  await login(bob);
+  await assert.rejects(
+    exec(
+      "select public.save_scenario_info($1,'수정','기타',3,'소개',2,array[]::text[])",
+      [s],
+    ),
+  );
+});
+test("삭제 후 통계·관계 제거 및 쓰기 요청 제한", async () => {
+  await login(alice);
+  await exec("select public.remove_review($1)", [rid]);
+  const d = await value("select public.scenario_detail(1)");
+  assert.equal(d.card.review_count, 0);
+  assert.equal(d.card.rating, null);
+  assert.ok(d.keywords.every((k) => !k.hits));
+  await login(bob);
+  for (let i = 0; i < 7; i++)
+    await exec("select public.profile_save('닉네임')");
+  await assert.rejects(exec("select public.profile_save('닉네임')"), /잠시 후/);
+});
+
+test("부분 스포일러 독립 조회·수정·삭제 및 시나리오별 HO 검증", async () => {
+  await login(alice);
+  const save=(sid,id,role,ho,sections)=>value(
+    "select public.save_review_sections($1,$2,'작성자',$3,'제목','공개 감상',false,jsonb_build_object('overall',4),'{}',$4,$5)",
+    [sid,id,role,ho,sections]);
+  for(const args of [[1,null,'PL',5],[2,null,'PL',1]])
+    await assert.rejects(save(...args,[]),/HO/);
+  const id=await save(1,null,'PL',4,['첫 비밀','둘째 비밀']);
+  let [row]=await value('select public.review_list(1)');
+  assert.equal(row.ho,4);
+  assert.equal(row.body,'공개 감상');
+  assert.doesNotMatch(JSON.stringify(row),/비밀/);
+  const [first,second]=row.section_ids;
+  await db.exec('reset role;set role anon');
+  assert.equal(await value('select public.open_review_section($1)',[second]),'둘째 비밀');
+  assert.equal(await value('select public.open_review_section($1)',[first]),'첫 비밀');
+  await login(bob);
+  await assert.rejects(save(1,id,'PL',1,['수정']),/본인/);
+  await login(alice);
+  await value("select public.save_titled_review(1,$1,'작성자','KP','제목','감상',true,jsonb_build_object('overall',4),'{}',1,array['새 내용'],array['HO3의 은닉 스포일러'])",[id]);
+  [row]=await value('select public.review_list(1)');
+  assert.equal(row.ho,1);
+  assert.equal(row.section_titles,null);
+  assert.deepEqual((await value("select public.open_review($1)",[id])).section_titles,['HO3의 은닉 스포일러']);
+  await value("select public.save_titled_review(1,$1,'작성자','PL','제목','감상',false,jsonb_build_object('overall',4),'{}',1,array['새 내용'],array['HO3의 은닉 스포일러'])",[id]);
+  [row]=await value('select public.review_list(1)');
+  assert.deepEqual(row.section_titles,['HO3의 은닉 스포일러']);
+  assert.doesNotMatch(JSON.stringify(row),/새 내용/);
+  assert.equal(row.section_ids.length,1);
+  assert.equal(await value('select public.open_review_section($1)',[first]),null);
+  await exec('select public.remove_review($1)',[id]);
+  assert.equal(await value('select public.open_review_section($1)',row.section_ids),null);
+});
+
+test("OAuth 회원의 리뷰와 완주자 토론, OTP 세션 분리", async()=>{
+ await login(bob,"oauth");
+ assert.ok(await value("select public.me()"));
+ const id=await write();
+ assert.equal((await value("select public.review_list(1,true)")).find(r=>r.id===id).guest,false);
+ assert.equal(await value("select public.room_read(3)"),null);
+ await exec("select public.room_join(3,true)");
+ await exec("select public.room_post(3,'OAuth 회원 메시지')");
+ assert.ok((await value("select public.room_read(3)")).some(m=>m.body==="OAuth 회원 메시지"));
+ await login(bob,"otp");
+ assert.equal(await value("select public.me()"),null);
+ await assert.rejects(exec("select public.room_read(3)"));
+});
+
+test("기본·개인 태그 관리 권한, 공개 범위, 삭제 후 리뷰 보존", async () => {
+  await login(alice, "oauth");
+  const saveTag = (shared, id, label, icon = "🎭") =>
+    value("select public.save_tag($1,$2,$3,$4)", [shared, id, label, icon]);
+  const removeTag = (shared, id) =>
+    value("select public.delete_tag($1,$2)", [shared, id]);
+  const choices = async () => (await value("select public.scenario_detail(2)")).keywords;
+  const createReview = (id, tags) => value(
+    "select public.save_titled_review(2,$1,'탐사자','PL','제목','공개 후기',false,jsonb_build_object('overall',4),$2,null,'{}','{}')",
+    [id, tags]
+  );
+  const shared = await saveTag(true, null, "연극 같은 장면");
+  const personal = await saveTag(false, null, "내 명장면");
+  await saveTag(false, personal, "내 명장면 수정", "🎬");
+  await saveTag(true, shared, "무대 연출", "🎪");
+  await login(bob);
+  assert.ok(!(await choices()).some(t => t.id === personal));
+  await assert.rejects(saveTag(true, null, "무단 등록"), /관리자/);
+  await assert.rejects(removeTag(true, shared), /관리자/);
+  await assert.rejects(saveTag(false, personal, "무단 수정"), /관리할 수 없는/);
+  await assert.rejects(removeTag(false, personal), /관리할 수 없는/);
+  await assert.rejects(createReview(null, [personal]), /유효하지/);
+  const bobTag = await saveTag(false, null, "내 명장면 수정");
+  await login(alice);
+  await assert.rejects(saveTag(true, bobTag, "무단 수정"), /관리할 수 없는/);
+  const id = await createReview(null, [shared, personal]);
+  await login(bob);
+  const visible = (await choices()).find(t => t.id === personal);
+  assert.deepEqual([visible.label, visible.icon, visible.selectable], ["내 명장면 수정", "🎬", false]);
+  assert.ok(!(await value("select public.managed_tags(false)")).some(t => t.id === personal));
+  await assert.rejects(createReview(null, [personal]), /유효하지/);
+  await db.exec("reset role; select set_config('request.jwt.claims','{}',false); set role anon");
+  assert.equal((await choices()).find(t => t.id === personal).hits, 1);
+  await assert.rejects(removeTag(false, personal), /permission denied/);
+  await login(alice, "otp");
+  await assert.rejects(removeTag(false, personal), /회원/);
+  await login(alice);
+  await removeTag(false, personal);
+  await removeTag(true, shared);
+  assert.ok(!(await value("select public.managed_tags(false)")).some(t => t.id === personal));
+  await assert.rejects(createReview(null, [personal]), /유효하지/);
+  await createReview(id, [shared, personal]);
+  assert.equal((await choices()).find(t => t.id === personal).selectable, false);
+  const review = (await value("select public.review_list(2)")).find(t => t.id === id);
+  assert.equal(review.body, "공개 후기");
+  assert.deepEqual(review.tags.sort(), [shared, personal].sort());
+});
+
+test("관리자만 빈 시나리오 삭제, 리뷰·방 참여 보호", async () => {
+  await login(alice);
+  const id = await value("select public.save_scenario_info(null,'삭제 테스트','기타',2,'소개',0,'{}')");
+  await login(bob);
+  await assert.rejects(exec("select public.delete_scenario($1)", [id]), /관리자/);
+  await login(alice);
+  await assert.rejects(exec("select public.delete_scenario(2)"), /리뷰 또는/);
+  await assert.rejects(exec("select public.delete_scenario(3)"), /완주자 방/);
+  await exec("select public.delete_scenario($1)", [id]);
+  assert.equal(await value("select public.scenario_detail($1)", [id]), null);
+  assert.ok((await value("select public.review_list(2)")).length);
+});
+
+test("RLS 단독 검증 · 테이블 권한이 있어도 타인 태그·기본 태그 변경 차단", async () => {
+  await login(bob);
+  await db.exec("begin; reset role; grant usage on schema archive to authenticated; grant select,update on archive.keywords to authenticated; set role authenticated");
+  try {
+    const rows = await exec("update archive.keywords set icon='🎲' returning owner");
+    assert.ok(rows.length);
+    assert.ok(rows.every(r => r.owner === bob));
+    await assert.rejects(exec("update archive.keywords set owner=null"), /row-level security/);
+  } finally { await db.exec("rollback"); }
+});
+
+test("대표 이미지 등록·유지·교체·복원 및 관리자 권한", async () => {
+  const image = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
+  const save = (s, bytes) => value(
+    "select public.save_scenario_info($1,'표지 테스트','CoC',2,'소개',0,'{}',$2)",
+    [s, bytes]
+  );
+  const card = async id => (await value("select public.scenario_detail($1)", [id])).card;
+  await login(bob);
+  await assert.rejects(save(null, image), /관리자/);
+  await login(alice);
+  const id = await save(null, image);
+  const revision = (await card(id)).cover_revision;
+  assert.ok(revision);
+  await save(id, null);
+  assert.equal((await card(id)).cover_revision, revision);
+  await db.exec("reset role;set role anon");
+  assert.equal(await value("select public.scenario_cover($1,$2)", [id, revision]), image);
+  await assert.rejects(save(id, ""), /permission denied/);
+  await login(alice);
+  await assert.rejects(save(id, "Zm9v"));
+  assert.equal((await card(id)).cover_revision, revision);
+  await save(id, image);
+  assert.notEqual((await card(id)).cover_revision, revision);
+  await save(id, "");
+  assert.equal((await card(id)).cover_revision, null);
+});
+
+test("하트 중복·취소·사용자별 상태와 비로그인 수량", async () => {
+  await login(bob,"oauth");
+  const id = await write();
+  const like = wanted => value("select public.set_review_like($1,$2)",[id,wanted]);
+  const feed = async () => (await value("select public.review_feed(1)")).find(r => r.id === id);
+  assert.equal((await like(true)).likes,1);
+  assert.equal((await like(true)).likes,1);
+  assert.equal((await feed()).liked,true);
+  await login(alice);
+  assert.equal((await feed()).liked,false);
+  assert.equal((await like(false)).likes,1);
+  assert.equal((await like(true)).likes,2);
+  assert.equal((await like(false)).likes,1);
+  await db.exec("reset role;select set_config('request.jwt.claims','{}',false);set role anon");
+  assert.equal((await feed()).likes,1);
+  assert.equal((await feed()).liked,false);
+  await assert.rejects(like(true), /permission denied/);
+  await login(alice,"otp");
+  await assert.rejects(like(true), /회원/);
+});
+
+test("스포일러 보호, 댓글·답글 CRUD, 부모 삭제 보존 및 리뷰 삭제 정리", async () => {
+  await login(bob,"oauth");
+  const id = await write();
+  const other = await write();
+  const save = (c,parent,body,r=id) => value("select public.save_review_comment($1,$2,$3,$4)",[r,c,parent,body]);
+  const remove = c => value("select public.remove_review_comment($1,$2)",[id,c]);
+  const list = () => value("select public.review_thread($1,true)",[id]);
+  const feed = async () => (await value("select public.review_feed(1)")).find(r=>r.id===id);
+  const root = await save(null,null,"숨겨진 댓글");
+  await save(root,null,"숨겨진 수정 댓글");
+  await login(alice);
+  await assert.rejects(save(root,null,"타인 수정"), /본인/);
+  await assert.rejects(remove(root), /본인/);
+  const reply = await save(null,root,"숨겨진 답글");
+  await save(reply,null,"수정한 답글");
+  await assert.rejects(save(null,reply,"삼 단계"), /답글/);
+  await assert.rejects(save(null,root,"다른 리뷰",other), /답글/);
+  await assert.rejects(save(null,null," "), /2000/);
+  await db.exec("reset role;select set_config('request.jwt.claims','{}',false);set role anon");
+  const summary = await feed();
+  assert.equal(summary.comments,2);
+  assert.equal(summary.title,null);
+  assert.equal(summary.body,null);
+  assert.doesNotMatch(JSON.stringify(summary),/숨겨진|비밀|수정한 답글/);
+  await assert.rejects(value("select public.review_thread($1)",[id]), /먼저/);
+  await assert.rejects(save(null,null,"익명"), /permission denied/);
+  assert.equal((await list())[1].body,"수정한 답글");
+  await login(bob);
+  await remove(root);
+  assert.equal((await feed()).comments,1);
+  assert.equal((await list())[0].body,null);
+  assert.equal((await list())[1].parent,root);
+  await assert.rejects(remove(reply), /본인/);
+  await login(alice);
+  await remove(reply);
+  assert.deepEqual(await list(),[]);
+  assert.equal((await feed()).comments,0);
+  const lastRoot = await save(null,null,"마지막 댓글");
+  await save(null,lastRoot,"마지막 답글");
+  await value("select public.set_review_like($1,true)",[id]);
+  await login(bob);
+  await value("select public.remove_review($1)",[id]);
+  await db.exec("reset role");
+  for (const table of ["review_comments","review_likes"])
+    assert.equal(Number(await value("select count(*) from archive."+table+" where rid=$1",[id])),0);
+});
+
+test("RLS 직접 접근에서도 다른 회원의 댓글·좋아요 변경 차단", async () => {
+  await login(bob);
+  const id = await write();
+  await value("select public.save_review_comment($1,null,null,'보호된 댓글')",[id]);
+  await value("select public.set_review_like($1,true)",[id]);
+  await login(alice);
+  await db.exec("begin;reset role;grant usage on schema archive to authenticated;grant select,update,delete on archive.review_comments,archive.review_likes to authenticated;set role authenticated");
+  try {
+    assert.deepEqual(await exec("update archive.review_comments set body='수정' where rid=$1 returning id",[id]),[]);
+    assert.deepEqual(await exec("delete from archive.review_likes where rid=$1 returning rid",[id]),[]);
+  } finally { await db.exec("rollback"); }
+});
+
+test("관리자 범위 저장·입력 검증 및 검색 태그와 독립된 HO", async()=>{
+  const save=(s,min,max,low,high,link,modes=[])=>value(
+    "select public.save_scenario_info($1,'범위 테스트','CoC',$3,'소개',0,array['은닉 HO'],null,$2,$7,$4,$5,null,10,'라이터','번역명','한 줄 문구',$6)",
+    [s,min,max,low,high,JSON.stringify(link ? [{name:"BOOTH",url:link},{name:"X",url:"https://example.com/post"}] : []),modes]);
+  await login(alice);
+  const url='https://example.com/scenario/1';
+  const id=await save(null,2,4,6,8,url);
+  const card=(await value("select public.scenario_detail($1)",[id])).card;
+  assert.deepEqual([card.pl_min,card.players,card.voice_min,card.voice_max,card.text_min,card.text_max,card.ho_scope],[2,4,6,8,null,10,'has_private']);
+  assert.equal(card.writer,'라이터');
+  assert.deepEqual(card.links,[{name:"BOOTH",url},{name:"X",url:"https://example.com/post"}]);
+  assert.equal(card.translation,"번역명");
+  assert.equal(card.catchphrase,"한 줄 문구");
+  assert.ok(!('genre' in card));
+  await assert.rejects(save(id,4,2,6,8,url));
+  await assert.rejects(save(id,2,4,10,8,url));
+  await assert.rejects(save(id,2,4,6,8,url,['solo']));
+  for (const bad of ['javascript:alert(1)','https://','https://host:70000','ftp://host/a'])
+    await assert.rejects(save(id,2,4,6,8,bad));
+  const review=await value("select public.save_review_sections($1,null,'후기','KP','제목','본문',false,jsonb_build_object('overall',4),'{}',4,'{}')",[id]);
+  assert.equal((await value("select public.review_list($1)",[id])).find(r=>r.id===review).ho,4);
+  await save(id,1,1,null,null,null,['taiman']);
+  const updated=(await value("select public.scenario_detail($1)",[id])).card;
+  assert.equal(updated.voice_min,null);
+  assert.deepEqual(updated.links,[]);
+  assert.equal(updated.ho_scope,'has_private');
+  await login(bob); await assert.rejects(save(id,1,2,2,4,url),/관리자/);
+});
+
+test("PC와 KP 작성·조회, 독립적인 대표 평점 및 KP 전용 평가", async () => {
+  await login(bob);
+  const save = (side, points) => value(
+    "select public.save_titled_review(5,null,'작성자',$1,'후기','본문',false,$2,'{}',null,'{}','{}')",
+    [side,JSON.stringify(points)]);
+  await assert.rejects(save("PL",{}), /전체 만족도/);
+  await assert.rejects(save("PL",{overall:3.25}));
+  const detail = () => value("select public.scenario_detail(5)");
+  const doc = (await detail()).criteria.find(k => k.kp_only).id;
+  await assert.rejects(save("PL",{overall:4,[doc]:5}), /평가 항목/);
+  const pc = await save("PL",{overall:2.5});
+  const kp = await save("KP",{overall:4.5,[doc]:1});
+  const rows = await value("select public.review_feed(5)");
+  assert.equal(rows.find(r=>r.id===pc).rating,2.5);
+  assert.equal(rows.find(r=>r.id===kp).rating,4.5);
+  const d=await detail();
+  assert.equal(d.card.rating,3.5);
+  assert.equal(d.criteria.find(k=>k.kp_only).average,1);
+  assert.ok(d.criteria.filter(k=>!k.kp_only).every(k=>k.average===null));
+});
+
+test("새 0점 거부 및 과거 0점 수정 보존", async () => {
+  const actor = crypto.randomUUID();
+  await db.exec("reset role");
+  await exec("insert into auth.users values($1)",[actor]);
+  await login(actor);
+  await value("select public.profile_save('평가 테스트')");
+  const save=(id,role,points)=>value(
+    "select public.save_titled_review(6,$1,'탐사자',$2,'제목','내용',false,$3,'{}',null,'{}','{}')",
+    [id,role,JSON.stringify(points)]);
+  const read=()=>value("select public.scenario_detail(6)");
+  const [story,freedom,,,doc]=(await read()).criteria;
+  await assert.rejects(save(null,"PL",{overall:0}),/0.5점/);
+  await assert.rejects(save(null,"KP",{overall:1,[doc.id]:0}),/0.5점/);
+  const id=await save(null,"PL",{overall:0.5,[story.id]:1.5});
+  await db.exec("reset role");
+  await exec("update archive.reviews set overall=0 where id=$1",[id]);
+  await exec("update archive.scores set score=0 where rid=$1",[id]);
+  await login(actor);
+  await save(id,"PL",{overall:0,[story.id]:0});
+  const [row]=await value("select public.review_feed(6)");
+  assert.deepEqual([row.rating,row.points[story.id],row.points[freedom.id]],[0,0,undefined]);
+  await assert.rejects(save(id,"PL",{overall:0,[freedom.id]:0}),/0.5점/);
+});
+
+test("댓글 관리 권한, 복수 신고 일괄 처리, 원문 복구와 영구 삭제", async () => {
+  const third = crypto.randomUUID();
+  await db.exec("reset role");
+  await exec("insert into auth.users values($1)",[third]);
+  await exec("update archive.profiles set admin=(id=$1)",[alice]);
+  await login(bob);
+  const review = await write();
+  const save = (parent,body) => value("select public.save_review_comment($1,null,$2,$3)",[review,parent,body]);
+  const root = await save(null,"댓글 원문");
+  const reply = await save(root,"답글 원문");
+  const moderate = (c,decision,content=null,reason=null,original=null) =>
+    value("select public.moderate_comment($1,$2,$3,$4,$5)",[c,decision,content,reason,original]);
+  const report = () => value("select public.report_comment($1,'접수 사유')",[root]);
+  const inbox = () => value("select public.comment_moderation()");
+  const thread = () => value("select public.review_thread($1,true)",[review]);
+  await assert.rejects(inbox());
+  await assert.rejects(moderate(root,"purge"));
+  await assert.rejects(exec("delete from archive.comment_audit"));
+  await login(third);
+  await exec("select public.profile_save('신고자')");
+  await assert.rejects(value("select public.remove_review_comment($1,$2)",[review,root]));
+  await assert.rejects(value("select public.save_review_comment($1,$2,null,'변경')",[review,root]));
+  await report();
+  await login(alice);
+  await report();
+  await moderate(root,"dismiss");
+  assert.deepEqual((await inbox())[0].reports.map(r=>r.status),["dismiss","dismiss"]);
+  await login(third); await report(); await login(alice);
+  await moderate(root,"edit","수정문",null,"댓글 원문");
+  await moderate(reply,"edit","답글 수정",null,"답글 원문");
+  await assert.rejects(moderate(root,"edit","오래된 변경",null,"댓글 원문"));
+  let item=(await inbox()).find(x=>x.cid===root);
+  assert.equal(item.reports[0].status,"edit");
+  assert.equal(item.history[0].actor,alice);
+  assert.equal(item.history[0].before_body,"댓글 원문");
+  assert.equal(item.history[0].after_body,"수정문");
+  assert.ok(item.history[0].created_at);
+  assert.ok((await thread()).every(c=>c.admin_edited));
+  await moderate(root,"hide",null,"숨김 사유");
+  await db.exec("set role anon");
+  let hidden=(await thread())[0];
+  assert.equal(hidden.body,null); assert.equal(hidden.nickname,null); assert.ok(hidden.admin_hidden);
+  assert.equal((await thread())[1].body,"답글 수정");
+  await assert.rejects(inbox());
+  await login(bob);
+  await assert.rejects(value("select public.save_review_comment($1,$2,null,'변경')",[review,root]));
+  await login(alice); await moderate(root,"restore");
+  assert.equal((await thread())[0].body,"수정문");
+  await moderate(root,"purge");
+  assert.deepEqual((await thread()).map(c=>[c.id,c.parent,c.body]),[[reply,null,"답글 수정"]]);
+  item=(await inbox()).find(x=>x.cid===root);
+  assert.equal(item.history.length,1);
+  assert.equal(item.history[0].action,"purge");
+  assert.ok(item.reports.every(r=>r.reason===null && r.status==="purge"));
+  for(const phrase of ["댓글 원문","수정문","숨김 사유","접수 사유"])
+    assert.ok(!JSON.stringify(item).includes(phrase));
+  await assert.rejects(moderate(root,"restore"));
+  await moderate(reply,"hide",null,"답글 사유");
+  assert.equal((await thread())[0].admin_hidden,true);
+  await moderate(reply,"restore");
+  await moderate(reply,"purge");
+  assert.equal((await thread()).length,0);
+});
+
+test("신고 접수함의 관리자 리뷰 수정·삭제 및 일반 사용자 차단",async()=>{
+  const author=crypto.randomUUID(), manager=crypto.randomUUID();
+  await db.exec("reset role");await exec("insert into auth.users values($1),($2)",[author,manager]);
+  await login(manager);await value("select public.profile_save('관리 담당자')");
+  await db.exec("reset role");await exec("update archive.profiles set admin=true where id=$1",[manager]);
+  await login(author);await value("select public.profile_save('리뷰 작성자')");
+  const r=await write();
+  const read=()=>value("select public.reported_review($1)",[r]);
+  const act=(decision,snapshot,changes=null)=>value("select public.handle_review_report($1,$2,$3,$4)",
+    [r,decision,JSON.stringify(snapshot),JSON.stringify(changes)]);
+  await login(manager);
+  await assert.rejects(read(),/대기/);
+  await value("select public.report_item($1,null,'신고')",[r]);
+  await value("select public.save_review_comment($1,null,null,'답변')",[r]);
+  const snap=await read();
+  assert.equal(snap.comments,1);
+  await login(author);
+  await assert.rejects(read(),/관리자/);
+  await assert.rejects(act("delete",snap),/관리자/);
+  await login(manager);
+  await assert.rejects(act("edit",{...snap,title:"과거 제목"},snap),/변경/);
+  await act("edit",snap,{...snap,title:"수정된 제목",body:"수정된 본문"});
+  assert.equal((await value("select public.open_review($1)",[r])).body,"수정된 본문");
+  const feed=(await value("select public.review_feed(1)")).find(v=>v.id===r);
+  assert.ok(feed.admin_edited);assert.equal(feed.rating,4.5);assert.equal(feed.body,null);
+  assert.ok(!(await value("select public.moderation()")).reports.some(v=>v.rid===r));
+  const reporter=crypto.randomUUID();
+  await db.exec("reset role");await exec("insert into auth.users values($1)",[reporter]);
+  await login(reporter);await value("select public.profile_save('신고자 2')");
+  await value("select public.report_item($1,null,'후속 신고')",[r]);
+  await login(manager);await act("delete",await read());
+  assert.ok(!(await value("select public.review_feed(1)")).some(v=>v.id===r));
+  assert.ok(!(await value("select public.moderation()")).reports.some(v=>v.rid===r));
+});
+
+test("통합 콘텐츠 관리: 비공개 계층, 복구, 수정, 영구 삭제와 권한",async()=>{
+  const author=crypto.randomUUID(),manager=crypto.randomUUID();
+  await db.exec("reset role");await exec("insert into auth.users values($1),($2)",[author,manager]);
+  await login(manager);await value("select public.profile_save('관리자')");
+  await db.exec("reset role");await exec("update archive.profiles set admin=true where id=$1",[manager]);
+  await login(manager);
+  const s=await value("select public.save_scenario_info(null,'통합관리 검증','CoC',2,'소개',0,'{}')");
+  await login(author);await value("select public.profile_save('참여자')");
+  const r=await value("select public.save_titled_review($1,null,'참여자','PL','후기','내용',true,$2,'{}',null,array['비밀 내용'],array['비밀'])",[s,JSON.stringify({overall:4})]);
+  const section=(await value("select public.review_list($1)",[s]))[0].section_ids[0];
+  const c=await value("select public.save_review_comment($1,null,null,'댓글')",[r]);
+  await value("select public.room_join($1,true)",[s]);
+  await value("select public.room_post($1,'커뮤니티 글')",[s]);
+  const m=(await value("select public.room_read($1)",[s]))[0].id;
+  const get=(kind,id)=>value("select public.admin_content_detail($1,$2)",[kind,id]);
+  const act=async(kind,id,action,changes={},snapshot)=>value("select public.admin_content_action($1,$2,$3,$4,$5)",[kind,id,action,JSON.stringify(snapshot??await get(kind,id)),JSON.stringify(changes)]);
+  await assert.rejects(get("message",m),/관리자/);
+  await assert.rejects(act("scenario",s,"purge",{},{}),/관리자/);
+  await assert.rejects(value("select public.admin_content_list('review')"),/관리자/);
+  await login(manager);
+  for(const [kind,id] of [["scenario",s],["review",r],["comment",c],["message",m]]){
+    assert.equal((await value("select public.admin_content_list($1,$2)",[kind,String(id)]))[0].id,id);
+  }
+  await act("review",r,"edit",{title:"새 제목",body:"새 본문",sections:[{id:section,title:"항목",body:"수정된 비밀"}]});
+  await act("comment",c,"edit",{body:"새 댓글"});
+  await act("message",m,"edit",{body:"새 커뮤니티 글"});
+  assert.equal((await get("review",r)).title,"새 제목");
+  await act("review",r,"hide");
+  assert.equal((await value("select public.scenario_detail($1)",[s])).card.review_count,0);
+  assert.equal(await value("select public.open_review_section($1)",[section]),null);
+  assert.equal(await value("select public.open_review($1)",[r]),null);
+  await assert.rejects(value("select public.review_thread($1,true)",[r]));
+  await login(author);
+  assert.deepEqual(await value("select public.review_feed(null,true)").then(xs=>xs.filter(x=>x.id===r)),[]);
+  await assert.rejects(value("select public.remove_review($1)",[r]));
+  await login(manager);await act("review",r,"restore");
+  await act("message",m,"hide");await act("comment",c,"hide",{reason:"관리 사유"});
+  await act("scenario",s,"hide");
+  assert.ok(!(await value("select public.catalog()")).some(x=>x.id===s));
+  assert.equal(await value("select public.scenario_detail($1)",[s]),null);
+  await login(author);
+  assert.equal(await value("select public.room_read($1)",[s]),null);
+  await assert.rejects(value("select public.room_post($1,'숨긴 방 글')",[s]));
+  await assert.rejects(value("select public.set_review_like($1,true)",[r]));
+  await login(manager);await act("scenario",s,"restore");
+  await login(author);
+  assert.deepEqual(await value("select public.room_read($1)",[s]),[]);
+  assert.equal((await value("select public.review_thread($1,true)",[r]))[0].body,null);
+  await login(manager);await act("message",m,"restore");await act("comment",c,"restore");
+  assert.equal((await get("message",m)).body,"새 커뮤니티 글");
+  assert.equal((await get("comment",c)).body,"새 댓글");
+  await act("comment",c,"purge");await act("message",m,"purge");await act("review",r,"purge");
+  await login(author);
+  const child=await value("select public.write_review($1,null,'참여자','PL','연결 후기','본문',false,$2,'{}')",[s,JSON.stringify({overall:3})]);
+  await value("select public.save_review_comment($1,null,null,'남은 댓글')",[child]);
+  await value("select public.room_post($1,'남은 메시지')",[s]);
+  await login(manager);
+  const impact=await get("scenario",s);
+  assert.deepEqual([impact.reviews,impact.comments,impact.messages,impact.admissions],[1,1,1,1]);
+  await act("scenario",s,"purge",{},impact);await assert.rejects(get("scenario",s));
+  await assert.rejects(get("review",child));
+});

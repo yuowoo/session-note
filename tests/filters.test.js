@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { filterReviews, percent } from "../src/lib/model.ts";
+const rows = [
+  { id: 1, role: "PL", tags: [1, 2], rating: null },
+  { id: 2, role: "KP", tags: [1], rating: 4 },
+  { id: 3, role: "PL", tags: [2, 3], rating: 5 },
+];
+test("AND, OR, 역할 및 최신순 필터", () => {
+  assert.deepEqual(
+    filterReviews(rows, "", [1, 2], true, "new").map((r) => r.id),
+    [1],
+  );
+  assert.deepEqual(
+    filterReviews(rows, "PL", [1, 3], false, "new").map((r) => r.id),
+    [3, 1],
+  );
+});
+test("평점 내림차순, 미평가 제외 순서와 빈 분모", () => {
+  assert.deepEqual(
+    filterReviews(rows, "", [], true, "rating").map((r) => r.id),
+    [3, 2, 1],
+  );
+  assert.equal(percent(0, 0), 0);
+  assert.equal(percent(2, 3), 67);
+});
+
+import { matchesScenario, timeLabel, distributionUrl } from "../src/lib/scenario-search.ts";
+const scenario = {title:"등대",system_name:"CoC",tags:["RP 중심","은닉 HO"],pl_min:2,players:4,hours:6,hours_max:8};
+const match = (c,groups=[],tags=[],all=false,q="") => matchesScenario(c,q,groups,tags,all);
+test("2–4PL 범위, 인원 복수 선택 및 5PL 경계",()=>{
+  for (const n of ["2","3","4"]) assert.ok(match(scenario,[n]));
+  assert.ok(match(scenario,["2","4"]));
+  assert.ok(!match(scenario,["5"]));
+  assert.ok(match({...scenario,players:6},["5"]));
+});
+test("솔로와 타이만 분리 및 기존 1PL 미분류",()=>{
+  const one={...scenario,players:1,pl_min:1};
+  for(const m of ["solo","taiman"]){
+    assert.ok(!match(one,[m]));
+    assert.ok(match({...one,one_modes:[m]},[m]));
+    assert.ok(!match({...one,one_modes:[m]},[m==="solo"?"taiman":"solo"]));
+  }
+});
+test("진행 방식별 참고 시간과 부분 범위",()=>{
+  assert.equal(timeLabel(null,null),null);
+  assert.equal(timeLabel(2,null),"2시간 이상");
+  assert.equal(timeLabel(null,6),"최대 6시간");
+  assert.equal(timeLabel(2,6),"2–6시간");
+  assert.equal(distributionUrl(""),null);
+  assert.equal(distributionUrl("https://example.com/a"),"https://example.com/a");
+  assert.throws(()=>distributionUrl("javascript:alert(1)"));
+});
+test("태그 OR·AND와 검색어·인원 결합",()=>{
+  const tags=["은닉 HO","레일로드"];
+  assert.ok(match(scenario,["4"],tags,false,"등대"));
+  assert.ok(!match(scenario,["4"],tags,true));
+  assert.ok(match(scenario,["4"],scenario.tags,true));
+  assert.ok(!match(scenario,["5"],tags));
+  assert.ok(!match(scenario,["4"],tags,false,"우편국"));
+});
+
+test("작성 시각, 반응 수 동률, 별점 양방향과 미평가, KPC 참여 판정", () => {
+  const feed = [
+    {id:3, created_at:"2026-01-01", role:"KP", ho:2, likes:3, comments:0, rating:null, tags:[1]},
+    {id:1, created_at:"2026-03-01", role:"KP", likes:2, comments:3, rating:2.5, tags:[1,2]},
+    {id:2, created_at:"2026-02-01", role:"PL", likes:3, comments:3, rating:4, tags:[2]}
+  ];
+  for (const [sort, expected] of Object.entries({
+    new:[1,2,3], old:[3,2,1], likes:[2,3,1], comments:[1,2,3], rating:[2,1,3], low:[1,2,3]
+  })) assert.deepEqual(filterReviews(feed,"",[],false,sort).map(r=>r.id), expected);
+  assert.deepEqual(filterReviews(feed,"KP",[1],false,"likes").map(r=>r.id),[3,1]);
+  assert.deepEqual(filterReviews(feed,"KP",[1,2],true,"comments").map(r=>r.id),[1]);
+});

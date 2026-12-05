@@ -1,0 +1,139 @@
+export interface Card {
+  id: number;
+  title: string;
+  system_name: string;
+  writer?: string | null;
+  translation?: string | null;
+  catchphrase?: string | null;
+  links?: {name:string; url:string}[];
+  players: number;
+  voice_min?: number | null;
+  voice_max?: number | null;
+  text_min?: number | null;
+  text_max?: number | null;
+  pl_min?: number;
+  one_modes?: string[];
+  ho_scope?: string;
+  intro: string;
+  art: number;
+  cover_revision?: string | null;
+  tags: string[];
+  review_count: number;
+  rating: number | null;
+}
+export interface Criterion {
+  kp_only?: boolean;
+  id: number;
+  label: string;
+  description: string;
+  position: number;
+  average: number | null;
+  voters: number;
+}
+export interface Keyword {
+  id: number;
+  label: string;
+  icon: string;
+  selectable: boolean;
+  personal: boolean;
+  hits: number;
+}
+export interface Activity {
+  liked: boolean;
+  likes: number;
+  comments: number;
+}
+export interface ReviewComment {
+  admin_hidden: boolean;
+  admin_edited: boolean;
+  id: number;
+  parent: number | null;
+  nickname: string | null;
+  created_at: string;
+  body: string | null;
+  owned: boolean;
+}
+export interface Review extends Partial<Activity> {
+  admin_edited?: boolean;
+  legacy_points?: Record<string,number> | null;
+  ho?: number | null;
+  section_ids?: number[];
+  section_titles?: (string|null)[];
+  id: number;
+  sid: number;
+  nickname: string;
+  role: string;
+  created_at: string;
+  spoiler: boolean;
+  guest: boolean;
+  owned: boolean;
+  title: string | null;
+  body: string | null;
+  rating: number | null;
+  tags: number[];
+  points: Record<string, number>;
+}
+export interface Detail {
+  card: Card;
+  criteria: Criterion[];
+  keywords: Keyword[];
+}
+export interface Message {
+  id: number;
+  nickname: string;
+  body: string;
+  created_at: string;
+  owned: boolean;
+}
+export interface Profile {
+  nickname: string;
+  admin: boolean;
+}
+export function filterReviews(
+  rows: Review[],
+  role: string,
+  tags: number[],
+  all: boolean,
+  sort: string,
+) {
+  return rows
+    .filter(
+      (r) =>
+        (!role || r.role === role) &&
+        (!tags.length ||
+          (all
+            ? tags.every((t) => r.tags.includes(t))
+            : tags.some((t) => r.tags.includes(t)))),
+    )
+    .sort((a, b) => {
+      const time = Date.parse(b.created_at) - Date.parse(a.created_at);
+      const newest = time || b.id - a.id;
+      switch (sort) {
+        case "old": return -newest;
+        case "likes": return (b.likes ?? 0) - (a.likes ?? 0) || newest;
+        case "comments": return (b.comments ?? 0) - (a.comments ?? 0) || newest;
+        case "rating":
+        case "low":
+          if (a.rating == null || b.rating == null)
+            return Number(a.rating == null) - Number(b.rating == null) || newest;
+          return (sort === "low" ? a.rating - b.rating : b.rating - a.rating) || newest;
+        default: return newest;
+      }
+    });
+}
+export function percent(hits: number, total: number) {
+  return total ? Math.round((hits * 100) / total) : 0;
+}
+export function date(raw: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Seoul",
+  }).format(new Date(raw));
+}
+
+export function reviewRole(role:string,ho?:number|null){
+  const label = role === "PL" ? "PC" : role;
+  return ho ? label + " · HO" + ho : label;
+}
+export interface SectionDraft {title:string;body:string}
