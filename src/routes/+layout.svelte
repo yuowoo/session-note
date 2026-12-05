@@ -24,7 +24,9 @@
         const code=params.get("code");
         if(params.has("error") || location.hash.startsWith("#error=")){
           history.replaceState(history.state,"","/#/login");
-          throw Error("Google 로그인이 완료되지 않았어요. 다시 로그인해 주세요.");
+          sessionStorage.removeItem("session-note-oauth-return");
+          sessionStorage.removeItem("afterroll-google-return");
+          throw Error("소셜 로그인이 완료되지 않았어요. 다시 로그인해 주세요.");
         }
         if(code){
           const result=await db.auth.exchangeCodeForSession(code);
@@ -35,11 +37,12 @@
         if (error) throw error;
         session.set(data.session);
         await loadProfile();
-        const destination=sessionStorage.getItem("afterroll-google-return");
-        if(data.session && destination && (code || data.session.user.app_metadata.provider==="google")){
+        const destination=sessionStorage.getItem("session-note-oauth-return") ?? sessionStorage.getItem("afterroll-google-return");
+        if(data.session && code){
           if(!get(profile)){await rpc("profile_save",{nick:"탐사자"});await loadProfile()}
           sessionStorage.removeItem("afterroll-google-return");
-          location.hash=/^#\/scenario\/\d+$/.test(destination)?destination:"#/me";
+          sessionStorage.removeItem("session-note-oauth-return");
+          location.hash=destination && /^#\/scenario\/\d+$/.test(destination)?destination:"#/me";
         }
       }
       ready = true;

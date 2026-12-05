@@ -19,14 +19,15 @@
     code = "";
     password = "";
   }
-  async function google(){
+  const naverEnabled = import.meta.env.PUBLIC_NAVER_LOGIN_ENABLED === "true";
+  async function socialLogin(provider: "google" | "custom:naver"){
     busy=true;err="";
     try {
       const dest=new URLSearchParams(location.hash.split("?")[1]).get("to");
-      sessionStorage.setItem("afterroll-google-return",dest && /^\d+$/.test(dest) ? "#/scenario/"+dest : "#/me");
-      const result=await client().auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/"}});
+      sessionStorage.setItem("session-note-oauth-return",dest && /^\d+$/.test(dest) ? "#/scenario/"+dest : "#/me");
+      const result=await client().auth.signInWithOAuth({provider,options:{redirectTo:location.origin+"/"}});
       if(result.error)throw result.error;
-    }catch(e){err=friendly(e);busy=false}
+    }catch(e){sessionStorage.removeItem("session-note-oauth-return");err=friendly(e);busy=false}
   }
   async function submit() {
     busy = true;
@@ -112,8 +113,10 @@
   {#if $demo}<p class="notice">
       공개 견본 모드입니다. Supabase 연결 후 계정 기능을 사용할 수 있어요.
     </p>{/if}
-  {#if mode!=="비회원 인증"}<button class="primary" disabled={busy || $demo} on:click={google}>Google로 계속하기</button>{/if}
-  {#if mode!=="로그인"}<p class="notice">현재 기본 발송 서비스는 프로젝트 팀 주소로만 인증 메일을 보내며, 프로젝트 전체에서 시간당 2통까지 발송할 수 있어요. 일반 사용자는 Google로 가입하고 로그인해 주세요.</p>{/if}
+  {#if mode!=="비회원 인증"}<button class="primary" disabled={busy || $demo} on:click={()=>socialLogin("google")}>Google로 계속하기</button>
+    {#if naverEnabled}<button disabled={busy || $demo} on:click={()=>socialLogin("custom:naver")}>네이버로 계속하기</button>{/if}
+  {/if}
+  {#if mode!=="로그인"}<p class="notice">현재 기본 발송 서비스는 프로젝트 팀 주소로만 인증 메일을 보내며, 프로젝트 전체에서 시간당 2통까지 발송할 수 있어요. 일반 사용자는 위의 소셜 로그인 버튼을 이용해 주세요.</p>{/if}
   <form class="stack" on:submit|preventDefault={submit}>
     <label
       >이메일<input
