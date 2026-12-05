@@ -209,7 +209,7 @@ test("부분 스포일러 독립 조회·수정·삭제 및 시나리오별 HO �
   await login(bob);
   await assert.rejects(save(1,id,'PL',1,['수정']),/본인/);
   await login(alice);
-  await value("select public.save_titled_review(1,$1,'작성자','GM','제목','감상',true,jsonb_build_object('overall',4),'{}',1,array['새 내용'],array['HO3의 은닉 스포일러'])",[id]);
+  await value("select public.save_titled_review(1,$1,'작성자','KP','제목','감상',true,jsonb_build_object('overall',4),'{}',1,array['새 내용'],array['HO3의 은닉 스포일러'])",[id]);
   [row]=await value('select public.review_list(1)');
   assert.equal(row.ho,1);
   assert.equal(row.section_titles,null);

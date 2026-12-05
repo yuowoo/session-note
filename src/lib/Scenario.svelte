@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ScenarioIntro from "./ScenarioIntro.svelte";
   import ReviewOptions from "./ReviewOptions.svelte";
   import ReviewActivity from "./ReviewActivity.svelte";
   import { partyLabel, timeLabel } from "./scenario-search";
@@ -128,7 +129,7 @@
   {#if data.card.intro.trim() || data.card.links?.length}
     <section class="scenario-notes panel">
       {#if data.card.intro.trim()}
-        <details><summary>공개 개요</summary><p>{data.card.intro}</p></details>
+        {#key data.card.id}<ScenarioIntro intro={data.card.intro}/>{/key}
       {/if}
       {#if data.card.links?.length}
         <div><h2>관련 링크</h2><ul>
@@ -208,7 +209,7 @@
     <div class="review-controls">
       <div class="review-selects">
         <label>참여 역할<select bind:value={role}>
-          <option value="">전체</option><option>GM</option><option value="PL">PL</option>
+          <option value="">전체</option><option value="KP">GM</option><option value="PL">PL</option>
         </select></label>
         <label>정렬<select bind:value={sort}>
           <option value="new">최신순</option><option value="old">오래된순</option>
