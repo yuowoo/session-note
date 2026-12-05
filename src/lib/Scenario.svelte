@@ -2,7 +2,7 @@
   import ScenarioIntro from "./ScenarioIntro.svelte";
   import ReviewOptions from "./ReviewOptions.svelte";
   import ReviewActivity from "./ReviewActivity.svelte";
-  import { partyLabel, timeLabel } from "./scenario-search";
+  import ScenarioMeta from "./ScenarioMeta.svelte";
   import Cover from "$lib/Cover.svelte";
   import Stars from "$lib/Stars.svelte";
   import { onMount, tick } from "svelte";
@@ -131,8 +131,6 @@
   $: keywords = (data?.keywords ?? []).filter(k => k.hits > 0)
     .sort((a,b) => b.hits - a.hits || a.label.localeCompare(b.label, "ko") || a.id - b.id);
   $: useful = keywords.some(k => k.hits < rows.length);
-  $: voiceTime = timeLabel(data?.card.voice_min,data?.card.voice_max);
-  $: textTime = timeLabel(data?.card.text_min,data?.card.text_max);
   $: overallVoters = rows.filter(r => r.rating != null).length;
   $: visible = filterReviews(rows, role, selected, all, sort);
 </script>
@@ -150,14 +148,7 @@
         <p class="translation">{data.card.translation}</p>{/if}
       </div>
       {#if data.card.catchphrase}<p class="catchphrase">{data.card.catchphrase}</p>{/if}
-      {#if data.card.writer}<p class="bywriter">라이터 · {data.card.writer}</p>{/if}
-      <div class="meta"><span><Icon name="users" />{partyLabel(data.card)}</span><span>리뷰 {data.card.review_count}건</span></div>
-      {#if voiceTime || textTime}
-        <div class="play-times">
-          {#if voiceTime}<span>보이스 세션 · {voiceTime}</span>{/if}
-          {#if textTime}<span>텍스트 세션 · {textTime}</span>{/if}
-        </div>
-      {/if}
+      <ScenarioMeta card={data.card} showTextTime/>
       {#if data.card.tags.length}<div class="minitags">
         {#each data.card.tags as t}<small>{t}</small>{/each}
       </div>{/if}
