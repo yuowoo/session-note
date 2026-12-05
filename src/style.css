@@ -848,7 +848,7 @@ html { scrollbar-gutter: stable; }
 .detailhead h1 { margin-bottom: .25rem; }
 .detailhead .translation { font-size: 1.1rem; margin: 0; }
 .detailhead .bywriter { margin: .4rem 0; font-size: .9rem; }
-.detailhead .catchphrase { font-size: 1.2rem; font-weight: 600; color: var(--ink); margin: .9rem 0; }
+.detailhead .catchphrase { font-size: 1.1rem; font-weight: 600; color: var(--ink); margin: .9rem 0; }
 .play-times { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .4rem; }
 .scenario-notes { display: grid; gap: 1rem; }
 .scenario-notes summary { cursor: pointer; font-weight: 650; }

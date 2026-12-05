@@ -107,15 +107,14 @@
     <Cover card={data.card} />
     <div>
       <div class="kicker">{data.card.system_name}</div>
-      <h1>{data.card.title}</h1>
-      {#if data.card.translation}<p class="translation">{data.card.translation}</p>{/if}
-      {#if data.card.writer}<p class="bywriter">라이터 · {data.card.writer}</p>{/if}
+      <h1>{data.card.title}</h1> {#if data.card.translation}<p class="translation">{data.card.translation}</p>{/if}
       {#if data.card.catchphrase}<p class="catchphrase">{data.card.catchphrase}</p>{/if}
+      {#if data.card.writer}<p class="bywriter">라이터 · {data.card.writer}</p>{/if}
       <div class="meta"><span><Icon name="users" />{partyLabel(data.card)}</span><span>리뷰 {data.card.review_count}건</span></div>
       {#if voiceTime || textTime}
         <div class="play-times">
-          {#if voiceTime}<span>보이스탁 · {voiceTime}</span>{/if}
-          {#if textTime}<span>텍스트탁 · {textTime}</span>{/if}
+          {#if voiceTime}<span>보이스 세션 · {voiceTime}</span>{/if}
+          {#if textTime}<span>텍스트 세션 · {textTime}</span>{/if}
         </div>
       {/if}
       {#if data.card.tags.length}<div class="minitags">
@@ -126,7 +125,7 @@
   {#if data.card.intro.trim() || data.card.links?.length}
     <section class="scenario-notes panel">
       {#if data.card.intro.trim()}
-        <details><summary>공개 소개</summary><p>{data.card.intro}</p></details>
+        <details><summary>공개 개요</summary><p>{data.card.intro}</p></details>
       {/if}
       {#if data.card.links?.length}
         <div><h2>관련 링크</h2><ul>
