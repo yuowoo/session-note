@@ -2,10 +2,12 @@ import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-const db = new PGlite();
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+const db = new PGlite({ extensions: { pgcrypto } });
 const alice = "00000000-0000-4000-8000-000000000001",
-  bob = "00000000-0000-4000-8000-000000000002";
-let rid, mid, guestId;
+  bob = "00000000-0000-4000-8000-000000000002",
+  carol = "00000000-0000-4000-8000-000000000003";
+let rid, mid;
 async function exec(sql, params = []) {
   return (await db.query(sql, params)).rows;
 }
@@ -36,11 +38,29 @@ async function write(r = null, points = { 5: 4, 7: 5 }, tags = [1, 2]) {
 }
 before(async () => {
   await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.jwt() returns jsonb language sql stable as $$select nullif(current_setting('request.jwt.claims',true),'')::jsonb$$;create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;grant usage on schema auth to anon,authenticated;
- create schema realtime;create table realtime.messages(extension text);alter table realtime.messages enable row level security;create function realtime.topic() returns text language sql as $$select current_setting('realtime.topic',true)$$;create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$select null::void$$;`);
+ create schema realtime;create table realtime.messages(extension text);alter table realtime.messages enable row level security;create function realtime.topic() returns text language sql as $$select current_setting('realtime.topic',true)$$;create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$select null::void$$;
+ create schema extensions;create extension pgcrypto schema extensions;`);
   for (const file of (await readdir("supabase/migrations")).sort())
     await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
-  await exec("insert into auth.users values($1),($2)", [alice, bob]);
+  await exec("insert into auth.users values($1),($2),($3)", [alice, bob, carol]);
 });
+async function anon(ip = "198.51.100.1") {
+  await db.exec("reset role");
+  await value("select set_config('request.jwt.claims','',false)");
+  await value("select set_config('request.headers',$1,false)", [JSON.stringify({ "x-forwarded-for": ip })]);
+  await db.exec("set role anon");
+}
+function guestSave(r, pw, { nick = "바람", sid = 1, body = "비회원 후기", hidden = false } = {}) {
+  return value(
+    "select public.guest_save_review($1,$2,$3,$4,'PL','비회원 제목',$5,$6,$7,$8,null,$9,$10)",
+    [sid, r, nick, pw, body, hidden, JSON.stringify({ overall: 4 }), [1], [], []],
+  );
+}
+async function clearGuests() {
+  await db.exec("reset role");
+  await exec("delete from archive.reviews where guest");
+  await exec("delete from archive.guest_throttle");
+}
 after(() => db.close());
 test("공개 카탈로그, 원본 테이블 및 쓰기 RPC 권한", async () => {
   await db.exec("set role anon");
@@ -125,24 +145,135 @@ test("시나리오별 완주 동의, 회원만 읽기, 작성자 삭제, 회원 
   await exec("select public.room_delete($1)", [mid]);
   assert.deepEqual(await value("select public.room_read(1)"), []);
 });
-test("비회원 일회용 이메일 인증 재사용·만료·타인 소유권 검사", async () => {
+test("비회원 닉네임은 회원 닉네임과 공백·대소문자 무시로 겹칠 수 없음", async () => {
+  await clearGuests();
+  await login(carol);
+  await exec("select public.profile_save('Moon Light')");
+  await anon();
+  await assert.rejects(guestSave(null, "abcd", { nick: "moonlight" }), /회원이 사용 중/);
+  await assert.rejects(guestSave(null, "abcd", { nick: " MOON  light " }), /회원이 사용 중/);
+  assert.ok(await guestSave(null, "abcd", { nick: "Moon Light 2" }));
+  await clearGuests();
+});
+test("비회원 닉네임·비밀번호 리뷰: 작성·수정·삭제와 동일한 실패 응답", async () => {
+  await clearGuests();
+  await login(carol);
+  const member = await write();
+  await anon();
+  await assert.rejects(guestSave(null, "abc"), /4자 이상/);
+  await assert.rejects(guestSave(null, "가".repeat(25)), /72바이트/);
+  const g = await guestSave(null, "가".repeat(24));
+  const g2 = await guestSave(null, "abcd", { nick: "물안개" });
+  const row = (await value("select public.review_feed(1)")).find((r) => r.id === g);
+  assert.equal(row.guest, true);
+  assert.equal(row.owned, false);
+  assert.equal(row.nickname, "바람");
+  // 글 없음, 비밀번호 틀림, 회원 글, 시나리오 불일치가 모두 같은 응답(false/null)
+  for (const [sql, args] of [
+    ["select public.guest_check_review($1,$2)", [g2, "wrong"]],
+    ["select public.guest_check_review($1,$2)", [987654, "abcd"]],
+    ["select public.guest_check_review($1,$2)", [member, "abcd"]],
+    ["select public.guest_remove_review($1,$2)", [g2, "wrong"]],
+    ["select public.guest_remove_review($1,$2)", [987654, "abcd"]],
+    ["select public.guest_remove_review($1,$2)", [member, "abcd"]],
+  ]) assert.equal(await value(sql, args), false);
+  assert.equal(await guestSave(g2, "wrong", { nick: "물안개" }), null);
+  assert.equal(await guestSave(987654, "abcd", { nick: "물안개" }), null);
+  assert.equal(await guestSave(member, "abcd", { nick: "물안개" }), null);
+  assert.equal(await guestSave(g2, "abcd", { nick: "물안개", sid: 2 }), null);
+  assert.equal(await value("select public.guest_check_review($1,$2)", [g2, "abcd"]), true);
+  assert.equal(await guestSave(g2, "abcd", { nick: "물안개", body: "고친 후기" }), g2);
+  assert.equal((await value("select public.review_feed(1)")).find((r) => r.id === g2).body, "고친 후기");
+  // 회원 경로로는 비회원 글을 고치거나 지울 수 없고, 회원이 아닌 Auth 세션은 회원 함수를 못 씀
+  await login(carol);
+  await assert.rejects(write(g2), /본인/);
+  await assert.rejects(exec("select public.remove_review($1)", [g2]), /본인/);
   await login(bob, "otp");
-  guestId = await write();
-  await assert.rejects(write(guestId), /이미 사용/);
-  await login(bob, "otp", crypto.randomUUID(), 800);
-  await assert.rejects(write(guestId), /인증/);
-  await login(alice, "otp");
-  await assert.rejects(write(guestId));
-  await login(bob, "password");
-  await assert.rejects(write(guestId));
-  await login(bob, "otp");
-  await write(guestId, {}, []);
-  await assert.rejects(
-    exec("select public.remove_review($1)", [guestId]),
-    /이미 사용/,
-  );
-  await login(bob, "otp");
-  await exec("select public.remove_review($1)", [guestId]);
+  await assert.rejects(write(), /회원/);
+  await anon();
+  assert.equal(await value("select public.guest_remove_review($1,$2)", [g2, "abcd"]), true);
+  assert.equal(await value("select public.guest_remove_review($1,$2)", [g2, "abcd"]), false);
+  assert.equal(await value("select public.guest_remove_review($1,$2)", [g, "가".repeat(24)]), true);
+  await login(carol);
+  await exec("select public.remove_review($1)", [member]);
+  await db.exec("reset role");
+  assert.equal(await value("select to_regclass('archive.otp_uses')::text"), null);
+  assert.equal(await value("select to_regprocedure('archive.use_guest()')::text"), null);
+  await clearGuests();
+});
+test("비회원 요청 제한: 위조한 x-forwarded-for 무시, 전체 상한, 비밀번호 시도 제한", async () => {
+  await clearGuests();
+  // 첫 항목을 바꿔도 마지막 항목(프록시가 붙인 IP)이 같으면 같은 버킷
+  for (let i = 0; i < 5; i++) {
+    await anon(`10.0.0.${i}, 203.0.113.7`);
+    await guestSave(null, "abcd", { nick: "구름" });
+  }
+  await anon("spoofed, 203.0.113.7");
+  await assert.rejects(guestSave(null, "abcd", { nick: "구름" }), /요청이 많아요/);
+  await anon("203.0.113.8");
+  const g = await guestSave(null, "abcd", { nick: "구름" });
+  // IP 원문은 저장하지 않음
+  await db.exec("reset role");
+  assert.equal(Number(await value("select count(*) from archive.guest_throttle where key like '%203.0.113%'")), 0);
+  // IP가 계속 바뀌어도 전체 상한에서 막힘
+  await exec("update archive.guest_throttle set n=60 where key='new:all:hour'");
+  await anon("203.0.113.99");
+  await assert.rejects(guestSave(null, "abcd", { nick: "구름" }), /요청이 많아요/);
+  // 글별 비밀번호 시도 제한: 있는 글과 없는 글이 같은 횟수, 같은 오류
+  for (const target of [g, 424242]) {
+    for (let i = 0; i < 10; i++) {
+      await anon(`198.18.${i}.1`);
+      assert.equal(await value("select public.guest_check_review($1,'nope')", [target]), false);
+    }
+    await anon("198.18.200.1");
+    await assert.rejects(value("select public.guest_check_review($1,'abcd')", [target]), /요청이 많아요/);
+  }
+  // IP별 시도 제한: 글을 바꿔 가며 시도해도 20회에서 막힘
+  await anon("198.19.0.1");
+  for (let i = 0; i < 20; i++)
+    assert.equal(await value("select public.guest_check_review($1,'nope')", [500000 + i]), false);
+  await assert.rejects(value("select public.guest_check_review(600000,'nope')"), /요청이 많아요/);
+  await clearGuests();
+});
+test("guest_hash 비노출: 피드·댓글·원문·관리자 조회·뷰 직접 조회와 뷰 보안 설정", async () => {
+  await clearGuests();
+  await anon();
+  const g = await guestSave(null, "abcd", { nick: "새벽" });
+  await login(carol);
+  await exec("select public.save_review_comment($1,null,null,'회원 댓글')", [g]);
+  const leaks = (v) => {
+    const text = JSON.stringify(v);
+    return text.includes("guest_hash") || /\$2[aby]\$/.test(text);
+  };
+  for (const who of ["anon", "member"]) {
+    if (who === "anon") await anon(); else await login(carol);
+    const feed = await value("select public.review_feed(1)");
+    assert.ok(feed.some((r) => r.id === g));
+    assert.ok(!leaks(feed));
+    assert.ok(!leaks(await value("select public.review_thread($1,false)", [g])));
+    assert.ok(!leaks(await value("select public.open_review($1)", [g])));
+    await assert.rejects(exec("select * from archive_visible.reviews"), /permission denied/);
+    await assert.rejects(exec("select guest_hash from archive.reviews"), /permission denied/);
+  }
+  await db.exec("reset role");
+  await exec("update archive.profiles set admin=true where id=$1", [carol]);
+  await login(carol);
+  assert.ok(!leaks(await value("select public.admin_content_detail('review',$1)", [g])));
+  assert.ok(!leaks(await value("select public.admin_content_list('review','')")));
+  await db.exec("reset role");
+  await exec("update archive.profiles set admin=false where id=$1", [carol]);
+  const cols = (await exec("select attname from pg_attribute where attrelid='archive_visible.reviews'::regclass and attnum>0 and not attisdropped")).map((r) => r.attname);
+  assert.ok(!cols.includes("guest_hash"));
+  assert.ok(cols.includes("owner"));
+  // 다시 만든 뷰의 옵션·권한이 018에서 함께 만든 형제 뷰와 같음
+  const views = Object.fromEntries((await exec(
+    "select relname, coalesce(array_to_string(reloptions,','),'') opts, coalesce(relacl::text,'') acl, relowner::int owner from pg_class where relnamespace='archive_visible'::regnamespace and relkind='v'",
+  )).map((r) => [r.relname, r]));
+  for (const name of ["reviews", "review_sections", "review_comments"])
+    assert.deepEqual({ ...views[name], relname: "" }, { ...views.messages, relname: "" });
+  assert.deepEqual({ ...views.cards, relname: "" }, { ...views.scenario_covers, relname: "" });
+  assert.equal(views.reviews.opts, "check_option=local");
+  await clearGuests();
 });
 test("키워드 제안·중복 방지, 관리자 승인과 시나리오 저장", async () => {
   await login(alice);

@@ -26,8 +26,7 @@ export function friendly(e: unknown) {
     return "이메일 또는 비밀번호를 확인해 주세요.";
   if (m.includes("expired") || (m.includes("invalid") && m.includes("Token")))
     return "코드가 만료되었거나 올바르지 않습니다.";
-  if (m.includes("rate limit"))
-    return "요청이 많습니다. 잠시 후 다시 시도해 주세요.";
+  if (isRateLimited(e)) return rateLimited;
   if (m.includes("constraint")) return "입력 길이와 범위를 확인해 주세요.";
   return m;
 }
@@ -39,6 +38,21 @@ export async function rpc<T>(
   if (error) throw Error(error.message);
   return data as T;
 }
+// 비회원 RPC는 "글 없음"과 "비밀번호 틀림"을 null/false 하나로 돌려줌.
+// 요청 제한은 예외로 오므로 두 경우를 다른 문구로 안내.
+export const guestDenied =
+  "비밀번호가 맞지 않거나 글을 찾을 수 없어요. 비밀번호를 확인해 주세요.";
+export const rateLimited =
+  "요청이 많아 잠시 제한됐어요. 몇 분 뒤에 다시 시도해 주세요.";
+export function isRateLimited(e: unknown) {
+  const m = e instanceof Error ? e.message : String(e);
+  return m.includes("요청이 많아요") || m.includes("잠시 후 다시 시도")
+    || m.includes("rate limit");
+}
+export const guestCheck = (r: number, pw: string) =>
+  rpc<boolean>("guest_check_review", { r, pw });
+export const guestRemove = (r: number, pw: string) =>
+  rpc<boolean>("guest_remove_review", { r, pw });
 export async function refreshCards() {
   cards.set(
     get(demo)

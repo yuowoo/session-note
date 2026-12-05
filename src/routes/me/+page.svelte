@@ -46,11 +46,11 @@
 </div>
 {#if !$session}<section class="panel stack">
     <h2>내가 남긴 플레이 기록</h2>
-    <p>회원은 로그인하고, 비회원은 작성 당시 이메일을 인증해 주세요.</p>
-    <a class="button primary fit" href="#/login">로그인 · 비회원 인증</a>
+    <p>로그인하면 내가 쓴 리뷰를 모아 볼 수 있어요. 비회원 리뷰는 시나리오 화면에서 작성할 때 정한 비밀번호로 수정·삭제할 수 있어요.</p>
+    <a class="button primary fit" href="#/login">로그인</a>
   </section>{:else}
   <div class="panel stack">
-    <h2>{$profile ? "내 프로필" : "비회원 인증 세션"}</h2>
+    <h2>{$profile ? "내 프로필" : "로그인 세션"}</h2>
     {#if $profile}<form
         class="inlineform"
         on:submit|preventDefault={() =>
@@ -62,7 +62,7 @@
       >
         <label>닉네임<input required maxlength="30" bind:value={nick} /></label
         ><button disabled={busy}>저장</button>
-      </form>{:else}<a href="#/login">새 이메일 코드 받기</a>{/if}<button
+      </form>{:else}<p>회원 프로필이 없는 세션이에요. 로그아웃한 뒤 다시 로그인해 주세요.</p>{/if}<button
       class="fit"
       disabled={busy}
       on:click={() =>

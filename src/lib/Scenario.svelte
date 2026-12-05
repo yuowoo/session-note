@@ -15,6 +15,9 @@
     refreshCards,
     profile,
     session,
+    guestCheck,
+    guestRemove,
+    guestDenied,
   } from "./api";
   import {
     type Detail,
@@ -48,6 +51,10 @@
     suggestion = "",
     reportId = 0,
     reason = "",
+    guestAsk: { id: number; action: "edit" | "remove" } | null = null,
+    guestPw = "",
+    guestError = "",
+    editPassword = "",
     formTop: HTMLDivElement;
   async function load() {
     [data, rows] = await Promise.all([detail(sid), reviews(sid)]);
@@ -79,17 +86,47 @@
     selected = [];
     all = false;
   }
-  async function openForm(r: Review | null = null) {
+  async function openForm(r: Review | null = null, pw = "") {
     const record=r?.spoiler?{...r,...await revealReview(r.id)}:r;
     const parts=await Promise.all((record?.section_ids??[]).map(async(section_id,i)=>({
       title:record?.section_titles?.[i]??'',
       body:await rpc<string>("open_review_section",{section_id})
     })));
     editSections=parts;
+    editPassword=pw;
     edit=record;
     writing = true;
     await tick();
     formTop?.scrollIntoView();
+  }
+  function askGuest(id: number, action: "edit" | "remove") {
+    guestAsk = { id, action };
+    guestPw = "";
+    guestError = "";
+  }
+  // false는 비밀번호 오류·글 없음(guestDenied), 요청 제한은 예외라 friendly()가 다른 문구로 바꿉니다.
+  async function submitGuest(r: Review) {
+    if (!guestAsk) return;
+    const action = guestAsk.action, pw = guestPw;
+    if (action === "remove" && !confirm("이 리뷰를 삭제할까요?")) return;
+    busy = true;
+    guestError = "";
+    try {
+      if (action === "edit") {
+        if (!(await guestCheck(r.id, pw))) { guestError = guestDenied; return; }
+        await openForm(r, pw);
+      } else {
+        if (!(await guestRemove(r.id, pw))) { guestError = guestDenied; return; }
+        notice = "리뷰를 삭제했어요.";
+        await Promise.all([load(), refreshCards()]);
+      }
+      guestAsk = null;
+      guestPw = "";
+    } catch (e) {
+      guestError = friendly(e);
+    } finally {
+      busy = false;
+    }
   }
   $: keywords = (data?.keywords ?? []).filter(k => k.hits > 0)
     .sort((a,b) => b.hits - a.hits || a.label.localeCompare(b.label, "ko") || a.id - b.id);
@@ -195,7 +232,7 @@
     <div bind:this={formTop}>
       {#if writing}{#key edit?.id}<ReviewForm
             {data}
-            review={edit} initialSections={editSections}
+            review={edit} initialSections={editSections} guestPassword={editPassword}
             on:cancel={() => (writing = false)}
             on:saved={() =>
               run(async () => {
@@ -250,7 +287,7 @@
             >{reviewRole(r.role,r.ho)}{r.guest ? " · 비회원" : ""}</small
           ><time datetime={r.created_at}>{date(r.created_at)}</time>
           </div>
-          {#if r.owned}<ReviewOptions {busy} guest={r.guest} {sid}
+          {#if r.owned}<ReviewOptions {busy}
             on:edit={() => run(() => openForm(r))}
             on:remove={() => {
               if (confirm("이 리뷰를 삭제할까요?")) run(async () => {
@@ -258,8 +295,20 @@
                 await Promise.all([load(), refreshCards()]);
               });
             }} />
-          {:else if $profile}<button class="review-report" on:click={() => reportId = r.id}>신고</button>{/if}
+          {:else if r.guest}<ReviewOptions {busy} guest
+            on:edit={() => askGuest(r.id, "edit")}
+            on:remove={() => askGuest(r.id, "remove")} />{/if}
+          {#if $profile && !r.owned}<button class="review-report" on:click={() => reportId = r.id}>신고</button>{/if}
         </div>
+        {#if guestAsk?.id === r.id}<form class="stack" on:submit|preventDefault={() => submitGuest(r)}>
+            <label>{guestAsk.action === "edit" ? "수정하려면" : "삭제하려면"} 작성할 때 정한 비밀번호를 입력해 주세요<input
+                type="password" required autocomplete="current-password" bind:value={guestPw} /></label>
+            {#if guestError}<p role="alert">{guestError}</p>{/if}
+            <div class="actions">
+              <button type="button" on:click={() => (guestAsk = null)}>취소</button>
+              <button class="primary" disabled={busy}>{guestAsk.action === "edit" ? "확인" : "삭제"}</button>
+            </div>
+          </form>{/if}
         <div class="overall-score"><small>전체 만족도</small> <Stars score={r.rating} /></div>
         <div class="review-subscores">
           {#each data.criteria.filter(k => !k.kp_only || r.points[k.id] != null) as k}
