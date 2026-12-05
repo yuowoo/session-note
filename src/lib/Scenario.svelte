@@ -28,6 +28,8 @@
     date,
   } from "./model";
   import SpoilerSection from "./SpoilerSection.svelte";
+  import Markdown from "./Markdown.svelte";
+  import { loadEditor } from "./editor-loader";
   let editSections:SectionDraft[]=[];
   import ReviewForm from "./ReviewForm.svelte";
   import Room from "./Room.svelte";
@@ -225,7 +227,9 @@
     </div>
     <div class="sectionhead">
       <h2>플레이 리뷰 <em>{rows.length}</em></h2>
-      <button class="primary" on:click={() => run(() => openForm())}
+      <!-- 작성 폼의 편집기 청크를 미리 받아 둡니다. 실패해도 폼을 열 때 다시 시도합니다. -->
+      <button class="primary" on:pointerenter={() => loadEditor().catch(() => {})} on:focus={() => loadEditor().catch(() => {})}
+        on:click={() => run(() => openForm())}
         ><Icon name="pen" size={16} />리뷰 작성</button
       >
     </div>
@@ -332,7 +336,7 @@
               document.getElementById("spoiler-toggle-"+r.id)?.focus({preventScroll:true});
             })}><Icon name="lock" size={16} />스포일러가 포함된 리뷰 보기</button>
         {:else}<h3>{expanded[r.id]?.title ?? r.title}</h3>
-          <p class="body">{expanded[r.id]?.body ?? r.body}</p>
+          <Markdown source={expanded[r.id]?.body ?? r.body} />
           {#if r.spoiler}<button id={"spoiler-toggle-"+r.id} class="textbutton" aria-expanded="true"
               on:click={async () => {
                 delete expanded[r.id];

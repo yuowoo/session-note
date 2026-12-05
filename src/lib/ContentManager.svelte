@@ -2,6 +2,8 @@
   import {createEventDispatcher,onMount} from "svelte";
   import {rpc,friendly} from "./api";
   import type {Card} from "./model";
+  import Markdown from "./Markdown.svelte";
+  let showRaw=false;
   type Kind="scenario"|"review"|"comment"|"message";
   type Action="edit"|"hide"|"restore"|"purge";
   type Row={id:number;label:string;context:string;hidden:boolean};
@@ -62,7 +64,11 @@
         <strong>{row.label}</strong></button>
       {#if selected===row.id && detail}
         {#if detail.nickname}<p>{detail.nickname}</p>{/if}
-        {#if detail.body}<p class="body">{detail.body}</p>{/if}
+        {#if detail.body && kind==="review"}
+          <!-- 리뷰 본문은 마크다운입니다. 신고 검토 때 숨은 기호까지 볼 수 있게 원문 보기를 둡니다. -->
+          {#if showRaw}<p class="body">{detail.body}</p>{:else}<Markdown source={detail.body}/>{/if}
+          <button class="textbutton" aria-pressed={showRaw} on:click={()=>showRaw=!showRaw}>{showRaw?"서식 적용해 보기":"마크다운 원문 보기"}</button>
+        {:else if detail.body}<p class="body">{detail.body}</p>{/if}
         <div class="comment-actions">
           {#if kind!=="comment" || detail.body!=null}<button disabled={busy} on:click={()=>start("edit")}>수정</button>{/if}
           {#if detail.hidden}<button disabled={busy} on:click={()=>start("restore")}>복구</button>
@@ -72,7 +78,7 @@
         {#if action}<form class="comment-form" on:submit|preventDefault={submit}>
           {#if action==="edit"}
             {#if kind==="review"}<label>후기 제목<input required maxlength="100" bind:value={title}></label>{/if}
-            <label>본문<textarea required maxlength={kind==="review"?5000:2000} bind:value={body}></textarea></label>
+            <label>본문<textarea required maxlength={kind==="review"?5000:2000} bind:value={body}></textarea>{#if kind==="review"}<small>마크다운 원문이에요. **굵게**, - 목록 같은 기호도 글자 수에 포함돼요.</small>{/if}</label>
             {#each sections as s,i}<fieldset><legend>스포일러 {i+1}</legend><label>제목<input maxlength="100" bind:value={s.title}></label>
               <label>내용<textarea required maxlength="5000" bind:value={s.body}></textarea></label></fieldset>{/each}
           {:else if action==="hide"}<p>공개 화면에서 숨깁니다. 관리자 화면에서 복구할 수 있습니다.</p>
