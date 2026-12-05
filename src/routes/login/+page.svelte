@@ -104,7 +104,7 @@
   <div class="kicker">SESSION NOTE ACCOUNT</div>
   <h1>{mode}</h1>
   <div class="pills">
-    {#each ["로그인", "회원가입", "비회원 인증"] as m}<button
+    {#each ["로그인", "회원가입"] as m}<button
         disabled={busy}
         class:chosen={mode === m}
         on:click={() => change(m)}>{m}</button
