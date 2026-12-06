@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WithdrawAccount from "$lib/WithdrawAccount.svelte";
   import TagManager from "$lib/TagManager.svelte";
   import { goto } from "$app/navigation";
   import {
@@ -84,5 +85,7 @@
         <a href={"#/scenario/" + r.sid}>리뷰 보기 · 수정 및 삭제</a>
       </article>{:else}<p class="empty">
         아직 작성한 리뷰가 없어요.
-      </p>{/each}{:catch e}<p role="alert">{friendly(e)}</p>{/await}{/if}
+      </p>{/each}{:catch e}<p role="alert">{friendly(e)}</p>{/await}
+  <WithdrawAccount />
+{/if}
 {#if msg}<p role="status">{msg}</p>{/if}{#if err}<p role="alert">{err}</p>{/if}

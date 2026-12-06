@@ -39,7 +39,7 @@ async function write(r = null, points = { 5: 4, 7: 5 }, tags = [1, 2]) {
   );
 }
 before(async () => {
-  await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.jwt() returns jsonb language sql stable as $$select nullif(current_setting('request.jwt.claims',true),'')::jsonb$$;create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;grant usage on schema auth to anon,authenticated;
+  await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,created_at timestamptz default clock_timestamp(),not_after timestamptz);create function auth.jwt() returns jsonb language sql stable as $$select nullif(current_setting('request.jwt.claims',true),'')::jsonb$$;create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;grant usage on schema auth to anon,authenticated;
  create schema realtime;create table realtime.messages(extension text);alter table realtime.messages enable row level security;create function realtime.topic() returns text language sql as $$select current_setting('realtime.topic',true)$$;create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$select null::void$$;
  create schema extensions;create extension pgcrypto schema extensions;`);
   for (const file of (await readdir("supabase/migrations")).sort())
@@ -967,4 +967,90 @@ test("회원은 자기 리뷰를 신고할 수 없고 다른 회원은 신고할
   await assert.rejects(report(), /본인이 작성/);
   await login(bob);
   await report();
+});
+
+for (const provider of ["google", "custom:naver"]) {
+  test(provider + " 모의 OAuth 탈퇴와 기록 보존", async () => {
+    const user = crypto.randomUUID();
+    async function authenticate(id) {
+      const sid = crypto.randomUUID();
+      await db.exec("reset role");
+      await exec("insert into auth.sessions(id,user_id) values($1,$2)", [sid,id]);
+      await login(id,"oauth",sid);
+    }
+    await db.exec("reset role");
+    await exec("insert into auth.users values($1)",[user]);
+    await authenticate(user);
+    await value("select public.profile_save('탈퇴 검사')");
+    const tag = await value("select public.save_tag(false,null,'탈퇴 키워드','🎲')");
+    const r = await value("select public.save_titled_review(1,null,'옛 별명','PL','보존 제목','본문',false,'{\"overall\":4.5}', $1,null,'{}','{}')",[[1,tag]]);
+    await value("select public.room_join(1,true)");
+    await value("select public.room_post(1,'보존 대화')");
+    await value("select public.set_scenario_like(1,true)");
+    await value("select public.set_review_like($1,true)",[r]);
+    await login(bob);
+    await value("select public.set_review_like($1,true)",[r]);
+    const comment = await value("select public.save_review_comment($1,null,null,'다른 사람 댓글')",[r]);
+    await authenticate(user);
+    await value("select public.save_review_comment($1,null,$2,'보존 답글')",[r,comment]);
+    const card = async () => (await value("select public.catalog()")).find(c => c.id === 1);
+    const before = await card();
+    const cancelled = await value("select public.begin_withdrawal()");
+    await value("select public.cancel_withdrawal($1)", [cancelled]);
+    await assert.rejects(value("select public.finish_withdrawal($1)", [cancelled]), /만료/);
+    const ticket = await value("select public.begin_withdrawal()");
+    const finish = () => value("select public.finish_withdrawal($1)",[ticket]);
+    await assert.rejects(finish(),/인증/);
+    await authenticate(bob);
+    await assert.rejects(finish(),/다른 계정/);
+    await authenticate(user);
+    await finish();
+    await finish(); // lost-response retry
+    assert.equal(await value("select public.withdrawal_completed($1)",[ticket]),true);
+    await assert.rejects(value("select public.profile_save('복구 시도')"));
+    await login(bob);
+    const after = await card();
+    assert.deepEqual([after.rating,after.review_count,after.scenario_likes],[before.rating,before.review_count,before.scenario_likes-1]);
+    const row = (await value("select public.review_feed(1,false)")).find(x=>x.id===r);
+    assert.deepEqual([row.nickname,row.title,row.guest,row.owned,row.likes,row.rating],["탈퇴한 사용자","보존 제목",false,false,1,4.5]);
+    assert.ok(row.tags.includes(tag));
+    const keyword = (await value("select public.scenario_detail(1)")).keywords.find(x=>x.id===tag);
+    assert.deepEqual([keyword.personal,keyword.selectable],[true,false]);
+    const thread = await value("select public.review_thread($1,false)",[r]);
+    assert.equal(thread.length,2);
+    assert.equal(thread.find(x=>x.parent===comment).nickname,"탈퇴한 사용자");
+    await value("select public.room_join(1,true)");
+    assert.ok((await value("select public.room_read(1)")).some(m=>m.body==="보존 대화" && m.nickname==="탈퇴한 사용자"));
+    const fresh = crypto.randomUUID();
+    await db.exec("reset role");
+    await exec("insert into auth.users values($1)",[fresh]);
+    await authenticate(fresh);
+    await value("select public.profile_save('탈퇴 검사')");
+    assert.equal((await value("select public.me()")).admin,false);
+    await assert.rejects(value("select public.remove_review($1)",[r]),/본인/);
+    await db.exec("reset role");
+    assert.equal(await value("select count(*)::int from auth.sessions where user_id=$1",[user]),0);
+  });
+}
+
+test("마지막 관리자 보호와 최종 확인 시 권한 재검사", async () => {
+  await db.exec("reset role; begin");
+  try {
+    await exec("update archive.profiles set admin=(id=$1)",[alice]);
+    const sid = crypto.randomUUID();
+    await exec("insert into auth.sessions(id,user_id) values($1,$2)",[sid,alice]);
+    await login(alice,"oauth",sid);
+    await db.exec("savepoint guard");
+    await assert.rejects(value("select public.begin_withdrawal()"), /관리자 권한/);
+    await db.exec("rollback to guard; reset role");
+    await exec("update archive.profiles set admin=true where id=$1",[bob]);
+    await login(alice,"oauth",sid);
+    const ticket=await value("select public.begin_withdrawal()");
+    await db.exec("reset role");
+    await exec("update archive.profiles set admin=false where id=$1",[bob]);
+    const fresh=crypto.randomUUID();
+    await exec("insert into auth.sessions(id,user_id) values($1,$2)",[fresh,alice]);
+    await login(alice,"oauth",fresh);
+    await assert.rejects(value("select public.finish_withdrawal($1)",[ticket]),/관리자 권한/);
+  } finally { await db.exec("rollback"); }
 });
