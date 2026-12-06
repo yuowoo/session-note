@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "./Skeleton.svelte";
   import { createEventDispatcher, onMount } from "svelte";
   import { rpc, friendly } from "./api";
   import type { Card } from "./model";
@@ -75,5 +76,5 @@
     <div class="actions"><button type="button" disabled={busy} on:click={() => { action = null; if (initial) dispatch("cancel"); }}>취소</button>
       <button class:purge-button={action === "purge"} disabled={busy}>{actionLabels[action]} 확인</button></div>
   </form>{/if}
-{:else if !error}<p role="status">불러오는 중…</p>{/if}
+{:else if !error}<Skeleton lines={4} />{/if}
 {#if error}<p role="alert">{error}</p>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "./Skeleton.svelte";
   import { createEventDispatcher, onMount } from "svelte";
   import { rpc, friendly } from "./api";
   import { date } from "./model";
@@ -59,7 +60,7 @@
 <section class="panel stack report-inbox">
   <h2>받은 신고</h2>
   {#if error}<p role="alert">{error} <button on:click={load}>다시 불러오기</button></p>
-  {:else if loading && !entries.length}<p role="status">불러오는 중…</p>
+  {:else if loading && !entries.length}<Skeleton lines={3} />
   {:else}
     {#each entries as e (e.key)}<article class="report-row">
       <div class="report-line">

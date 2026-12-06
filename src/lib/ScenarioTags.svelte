@@ -18,5 +18,5 @@
 
 <style>
   small { overflow-wrap: anywhere; }
-  .minitags .structure { background: #f3e5e9; color: #674452; }
+  .minitags .structure { background: var(--accent-soft); color: var(--accent-strong); }
 </style>

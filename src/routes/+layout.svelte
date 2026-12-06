@@ -1,7 +1,9 @@
 <script lang="ts">
   import {get} from "svelte/store";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { navigating, page } from "$app/stores";
+  import { afterNavigate } from "$app/navigation";
+  import Skeleton from "$lib/Skeleton.svelte";
   import {
     db,rpc,
     demo,
@@ -65,6 +67,35 @@
       err = friendly(e);
     }
   }
+  // A new page rises in softly. Only the route counts: a changed query (filters, tabs) does not replay it.
+  let main: HTMLElement;
+  let lastRoute = "";
+  afterNavigate(() => {
+    const route = location.hash.split("?")[0] || "#/";
+    if (route === lastRoute) return;
+    const first = !lastRoute;
+    lastRoute = route;
+    if (first || !main || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    main.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+      { duration: 260, easing: "cubic-bezier(.2, .7, .3, 1)" });
+  });
+  // One underline for the menu, sliding to the current item.
+  let menu: HTMLElement;
+  let bar = { left: 0, width: 0, shown: false, slide: false };
+  // Slides only from a visible spot; after a resize, or reappearing after a page without a menu item, it just appears.
+  async function placeBar(slideOk = true) {
+    await tick();
+    const current = menu?.querySelector<HTMLElement>("a[aria-current]");
+    const slide = slideOk && bar.shown;
+    bar = current ? { left: current.offsetLeft, width: current.offsetWidth, shown: true, slide } : { ...bar, shown: false };
+  }
+  $: $page.route.id, $profile?.admin, menu && placeBar();
+  onMount(() => {
+    const watch = new ResizeObserver(() => placeBar(false));
+    watch.observe(menu);
+    document.fonts?.ready.then(() => placeBar(false));
+    return () => watch.disconnect();
+  });
   onMount(() => {
     let live = true;
     const sub = db?.auth.onAuthStateChange((_event, s) => {
@@ -101,12 +132,14 @@
     <a class="brand" href="#/"
       ><span class="logo"><Icon name="notebook" size={35} /></span>세션노트</a
     >
-    <nav aria-label="주 메뉴">
+    <nav aria-label="주 메뉴" bind:this={menu}>
       <a aria-current={$page.route.id === "/" ? "page" : $page.route.id === "/scenario/[id]" ? "location" : undefined} href="#/">시나리오 탐색</a>
       <a aria-current={$page.route.id === "/me" ? "page" : undefined} href="#/me">마이페이지{#if $unreadNotices > 0}<span class="nav-dot" role="img" aria-label={"새 알림 " + $unreadNotices + "개"}></span>{/if}</a>
       {#if $profile?.admin}
         <a aria-current={$page.route.id === "/admin" ? "page" : undefined} href="#/admin">관리{#if $openInquiries > 0}<span class="nav-dot" role="img" aria-label={"새 제보 " + $openInquiries + "개"}></span>{/if}</a>
       {/if}
+      <span class="nav-bar" class:slide={bar.slide} class:shown={bar.shown} aria-hidden="true"
+        style:width={bar.width + "px"} style:transform={"translateX(" + bar.left + "px)"}></span>
     </nav>
     <a class="account" href={$session ? "#/me" : "#/login"}
       ><Icon name="user" size={16} />{$profile?.nickname ??
@@ -114,8 +147,8 @@
     >
   </div>
 </header>
-{#if $navigating}<div class="progress" role="status">이동 중…</div>{/if}
-<main class="wrap" id="main" tabindex="-1">
+{#if $navigating}<div class="progress" role="status" aria-label="이동 중"></div>{/if}
+<main class="wrap" id="main" tabindex="-1" bind:this={main}>
   {#if ready && $demo && db}<p class="setupnotice">
       운영 DB 준비 중 · 지금은 예시 리뷰를 읽을 수 있습니다.
     </p>{/if}
@@ -123,9 +156,7 @@
       <h2>자료를 불러올 수 없어요</h2>
       <p>{err}</p>
       <button on:click={init}>다시 시도</button> <button on:click={()=>{location.hash="/login";location.reload()}}>로그인 화면</button>
-    </section>{:else if !ready}<p role="status">
-      아카이브를 불러오는 중…
-    </p>{:else}<slot />{/if}
+    </section>{:else if !ready}<Skeleton media title lines={3} label="아카이브를 불러오는 중" />{:else}<slot />{/if}
 </main>
 <Toaster />
 <footer class="wrap">

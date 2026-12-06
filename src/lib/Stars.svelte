@@ -42,6 +42,11 @@
     line-height: 1;
     font-weight: normal;
   }
+  .score > small {
+    font-family: var(--display);
+    font-size: 1.05em;
+    font-weight: 400;
+  }
   .score .cell {
     display: block;
     position: relative;

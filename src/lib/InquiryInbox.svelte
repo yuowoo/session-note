@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "./Skeleton.svelte";
   import { createEventDispatcher, onMount } from "svelte";
   import { rpc, friendly } from "./api";
   import { date } from "./model";
@@ -54,7 +55,7 @@
       {#each Object.entries(kindNames) as [k, label]}<option value={k}>{label}</option>{/each}</select>
   </div>
   {#if error}<p role="alert">{error} <button on:click={load}>다시 불러오기</button></p>
-  {:else if loading && !rows.length}<p role="status">불러오는 중…</p>
+  {:else if loading && !rows.length}<Skeleton lines={3} />
   {:else}
     {#each shown as r (r.id)}<article class="report-row">
       <div class="report-line">

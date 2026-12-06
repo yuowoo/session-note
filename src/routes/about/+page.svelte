@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "$lib/Skeleton.svelte";
   import { tick } from "svelte";
   import { afterNavigate } from "$app/navigation";
   import { cards, demo, friendly, profile, rpc } from "$lib/api";
@@ -96,7 +97,7 @@
   {:else if page}
     <Markdown source={page.body} />
     {#if page.updated_at}<p class="muted about-updated">마지막 수정 · {date(page.updated_at)}</p>{/if}
-  {:else}<p role="status">불러오는 중…</p>{/if}
+  {:else}<Skeleton title lines={5} />{/if}
   {#if loadErr}<p class="muted" role="status">최신 안내 글을 불러오지 못해 기본 안내를 보여 드려요.</p>{/if}
 </article>
 

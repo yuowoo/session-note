@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "./Skeleton.svelte";
   import {rpc,friendly} from './api';
   import Markdown from './Markdown.svelte';
   export let sectionId:number;
@@ -15,6 +16,6 @@
 </script>
 <div class="part">
   <button type="button" aria-expanded={open} on:click={toggle}>{title} {open?'닫기':'열기'}</button>
-  {#if open}{#await content}<small role="status">불러오는 중…</small>{:then body}<Markdown source={body} profile="section"/>{:catch e}<p role="alert">{friendly(e)}</p>{/await}{/if}
+  {#if open}{#await content}<Skeleton compact lines={3} />{:then body}<Markdown source={body} profile="section"/>{:catch e}<p role="alert">{friendly(e)}</p>{/await}{/if}
 </div>
-<style>.part{padding-left:.75rem;border-left:2px solid var(--line);margin:.6rem 0}.part small{margin-left:.5rem}</style>
+<style>.part{padding-left:.75rem;border-left:2px solid var(--line);margin:.6rem 0}</style>

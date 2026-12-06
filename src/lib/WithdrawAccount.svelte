@@ -98,10 +98,10 @@
 </dialog>
 <style>
   dialog { width: min(30rem, calc(100% - 2rem)); border: 1px solid var(--line); border-radius: .65rem; background: var(--paper); color: var(--ink); }
-  dialog::backdrop { background: #23282066; }
+  dialog::backdrop { background: #28263a66; }
   p, h2 { margin: 0; }
   .actions { flex-wrap: wrap; }
   .withdraw-section h3 { margin: 0; font-size: 1rem; }
-  .danger { background: #a3321f; border-color: #a3321f; color: #fff; }
+  .danger { background: var(--danger); border-color: var(--danger); color: #fff; }
   .danger:disabled { opacity: .45; }
 </style>
