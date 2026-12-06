@@ -144,10 +144,11 @@ test("길이 제한: 코드포인트 기준, Postgres trim 규칙, 서식 기호
   assert.equal(charCount("\n가\n"), 3);
   const ok = { title: "가".repeat(100), body: "나".repeat(5000), sections: [] };
   assert.equal(draftProblem(ok), "");
-  assert.match(draftProblem({ ...ok, title: "" }), /첫 줄에 후기 제목/);
-  assert.match(draftProblem({ ...ok, title: "   " }), /첫 줄에 후기 제목/);
+  // 제목이나 본문 중 하나만 있으면 됩니다.
+  assert.equal(draftProblem({ ...ok, title: "" }), "");
+  assert.equal(draftProblem({ ...ok, body: "\n\n" }), "");
+  assert.match(draftProblem({ ...ok, title: "   ", body: "\n\n" }), /제목이나 본문 중 하나/);
   assert.match(draftProblem({ ...ok, title: "가".repeat(101) }), /100자 이하.*101자/);
-  assert.match(draftProblem({ ...ok, body: "\n\n" }), /본문을 입력/);
   assert.match(draftProblem({ ...ok, body: "나".repeat(4996) + "**a**" }), /서식 기호를 포함해 5,000자.*5,001자/);
   assert.equal(draftProblem({ ...ok, title: "😀".repeat(100) }), "");
   assert.match(draftProblem({ ...ok, sections: [{ title: "", body: " " }] }), /스포일러 1 내용을 입력/);
@@ -228,11 +229,11 @@ test("편집기로 다시 열기: 마커 자리에 블록, 남는 섹션은 끝,
   assert.deepEqual(splitReview(reviewDoc("t", "기존 본문", sections)).body, `기존 본문\n\n${m}\n\n${m}`);
 });
 
-test("블록 밖 본문 필수와 스포일러 블록 상한", () => {
+test("스포일러 블록만 있는 본문과 블록 상한", () => {
   const m = SPOILER_MARKER;
   const base = { title: "제목", sections: [{ title: "", body: "비밀" }] };
-  assert.match(draftProblem({ ...base, body: m }), /스포일러 블록 밖에도/);
-  assert.match(draftProblem({ ...base, body: `\n\n${m}\n\n  ` }), /스포일러 블록 밖에도/);
+  assert.equal(draftProblem({ ...base, body: m }), "");
+  assert.equal(draftProblem({ ...base, title: "", body: m }), "");
   assert.equal(draftProblem({ ...base, body: `공개\n\n${m}` }), "");
   assert.match(draftProblem({ ...base, body: `공개\n\n${m}`, sections: [{ title: "", body: "" }] }), /스포일러 1 내용/);
   const eleven = Array.from({ length: 11 }, () => ({ title: "", body: "x" }));

@@ -2,13 +2,12 @@
   import Stars from "./Stars.svelte";
   export let rule: string;
   export let score: number | null = null;
-  export let voters = 0;
   export let onCover = false;
 </script>
 
 <div class="badges" class:on-cover={onCover}>
   {#if rule}<span class="badge rule">{rule}</span>{/if}
-  {#if onCover}<span class="badge rating-badge" title="전체 만족도"><span class="sr-only">전체 만족도 </span><Stars {score} aggregate/>{voters}명</span>{/if}
+  {#if onCover}<span class="badge rating-badge" title="전체 만족도"><span class="sr-only">전체 만족도 </span><Stars {score} aggregate/></span>{/if}
 </div>
 
 <style>

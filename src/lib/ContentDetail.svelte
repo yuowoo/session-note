@@ -56,8 +56,8 @@
   </div>
   {#if action}<form class="comment-form" on:submit|preventDefault={submit}>
     {#if action === "edit"}
-      {#if kind === "review"}<label>후기 제목<input required maxlength="100" bind:value={title}></label>{/if}
-      <label>본문<textarea required maxlength={kind === "review" ? 5000 : 2000} bind:value={body}></textarea>{#if kind === "review"}<small>마크다운 원문이에요. **굵게**, - 목록 같은 기호도 글자 수에 포함돼요. 한 줄 전체가 [[spoiler]]인 줄은 스포일러 블록 자리예요. 지우면 그 스포일러는 본문 끝에 표시돼요.</small>{/if}</label>
+      {#if kind === "review"}<label>후기 제목<input maxlength="100" bind:value={title}></label>{/if}
+      <label>본문<textarea required={kind !== "review" || !title.trim()} maxlength={kind === "review" ? 5000 : 2000} bind:value={body}></textarea>{#if kind === "review"}<small>마크다운 원문이에요. **굵게**, - 목록 같은 기호도 글자 수에 포함돼요. 한 줄 전체가 [[spoiler]]인 줄은 스포일러 블록 자리예요. 지우면 그 스포일러는 본문 끝에 표시돼요.</small>{/if}</label>
       {#each sections as s, i}<fieldset><legend>스포일러 {i + 1}</legend><label>제목<input maxlength="100" bind:value={s.title}></label>
         <label>내용<textarea required maxlength="5000" bind:value={s.body}></textarea></label></fieldset>{/each}
     {:else if action === "hide"}<p>공개 화면에서 숨깁니다. 관리자 화면에서 복구할 수 있습니다.</p>

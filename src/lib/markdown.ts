@@ -102,10 +102,9 @@ const n = (v: number) => v.toLocaleString("ko-KR");
 export interface Draft { title: string; body: string; sections: { title: string; body: string }[] }
 // 저장 전에 보여 줄 첫 번째 문제. 없으면 빈 문자열입니다.
 export function draftProblem({ title, body, sections }: Draft): string {
-  if (blank(title)) return "첫 줄에 후기 제목을 입력해 주세요.";
+  // 제목과 본문 중 하나만 있어도 됩니다. 스포일러 블록도 본문으로 칩니다.
+  if (blank(title) && blank(body)) return "후기 제목이나 본문 중 하나는 입력해 주세요.";
   if (charCount(title) > TITLE_MAX) return `제목(첫 줄)은 ${TITLE_MAX}자 이하로 입력해 주세요. 지금 ${n(charCount(title))}자예요.`;
-  if (blank(withoutMarkers(body)))
-    return hasMarker(body) ? "스포일러 블록 밖에도 후기 본문을 입력해 주세요." : "제목 아래 줄부터 후기 본문을 입력해 주세요.";
   if (charCount(body) > BODY_MAX) return `본문은 서식 기호를 포함해 ${n(BODY_MAX)}자 이하로 입력해 주세요. 지금 ${n(charCount(body))}자예요.`;
   if (sections.length > SECTION_MAX) return `스포일러 블록은 ${SECTION_MAX}개까지 넣을 수 있어요.`;
   for (const [i, s] of sections.entries()) {
