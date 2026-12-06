@@ -212,6 +212,35 @@ test("시나리오별 완주 동의, 회원만 읽기, 작성자 삭제, 회원 
   await exec("select public.room_delete($1)", [mid]);
   assert.deepEqual(await value("select public.room_read(1)"), []);
 });
+test("회원 리뷰는 보낸 닉네임과 상관없이 프로필 닉네임으로 저장", async () => {
+  await db.exec("reset role; begin");
+  try {
+    const user = crypto.randomUUID();
+    await exec("insert into auth.users values($1)", [user]);
+    await login(user);
+    await value("select public.profile_save('고정 닉네임')");
+    const r = await value("select public.save_titled_review(1,null,'다른 이름','PL','고정 확인','본문',false,'{\"overall\":4}','{1}',null,'{}','{}')");
+    await value("select public.save_titled_review(1,$1,'또 다른 이름','PL','고정 확인','수정 본문',false,'{\"overall\":4}','{1}',null,'{}','{}')", [r]);
+    const row = (await value("select public.review_feed(1,false)")).find(x => x.id === r);
+    assert.equal(row.nickname, "고정 닉네임");
+  } finally { await db.exec("rollback"); }
+});
+test("완주자 방 말머리: 기본 일반, 개변 공유·정보 저장, 잘못된 말머리 거부", async () => {
+  await db.exec("reset role; begin");
+  try {
+    await login(alice);
+    await exec("select public.room_join(1,true)");
+    await exec("select public.room_post(1,'잡담')");
+    await exec("select public.room_post(1,'2장을 짧게 줄였어요','tip')");
+    await exec("select public.room_post(1,'배포 페이지 https://example.com','info')");
+    await fails("select public.room_post(1,'잘못','notice')", [], /check/);
+    const rows = await value("select public.room_read(1)");
+    assert.deepEqual(rows.slice(0, 3).map(r => r.category), ["info", "tip", "general"]);
+    await db.exec("reset role");
+    const context = await value("select context from archive.admin_content where kind='message' and label like '2장%'");
+    assert.match(context, /개변 공유$/);
+  } finally { await db.exec("rollback"); }
+});
 test("비회원 닉네임은 회원 닉네임과 공백·대소문자 무시로 겹칠 수 없음", async () => {
   await clearGuests();
   await login(carol);

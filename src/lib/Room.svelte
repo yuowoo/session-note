@@ -49,6 +49,22 @@
       busy = false;
     }
   }
+  // Posts carry a category; the reader filters by it and the writer picks one before posting.
+  type Category = "general" | "tip" | "info";
+  const categories: { key: Category; label: string; hint: string; placeholder: string }[] = [
+    { key: "general", label: "일반", hint: "감상, 잡담, 질문을 자유롭게 나눠요.", placeholder: "완주 소감이나 궁금한 점을 남겨 주세요." },
+    { key: "tip", label: "개변 공유", hint: "개변이나 진행 팁, 하우스룰을 나눠 주세요. 오래돼도 목록에 계속 남아요.", placeholder: "예: 2장 추격전을 짧게 줄여서 진행했어요." },
+    { key: "info", label: "정보", hint: "배포글, 보조 자료, 관련 링크를 모아요. 오래돼도 목록에 계속 남아요.", placeholder: "예: 배포 페이지 https://…" },
+  ];
+  const labelOf = (c: Category | undefined) => categories.find(x => x.key === (c ?? "general"))!.label;
+  let category: Category = "general", filter: Category | "" = "";
+  $: picked = categories.find(c => c.key === category)!;
+  $: shown = (rows ?? []).filter(m => !filter || (m.category ?? "general") === filter);
+  $: counts = Object.fromEntries(categories.map(c => [c.key, (rows ?? []).filter(m => (m.category ?? "general") === c.key).length]));
+  // Plain-text bodies; http(s) addresses become links that open in a new tab.
+  function pieces(text: string) {
+    return text.split(/(https?:\/\/[^\s<>"']+)/g).map((part, i) => ({ text: part, link: i % 2 === 1 }));
+  }
   $: if ($profile) run(async () => {});
   else {
     rows = null;
@@ -81,58 +97,58 @@
       on:click={() => run(() => rpc("room_join", { s: sid, agree: true }))}
       >완주했습니다 · 동의하고 입장</button
     >
-  {:else}<form
-      class="stack"
-      on:submit|preventDefault={() =>
+  {:else}
+    <form class="room-composer" on:submit|preventDefault={() =>
         run(async () => {
-          await rpc("room_post", { s: sid, content: body });
+          await rpc("room_post", { s: sid, content: body, category_in: category });
           body = "";
-        })}
-    >
-      <label
-        >메시지<textarea required maxlength="2000" rows="3" bind:value={body}
-        ></textarea></label
-      ><button class="primary fit" disabled={busy}>메시지 등록</button>
+          if (filter && filter !== category) filter = "";
+        })}>
+      <div class="segmented" role="group" aria-label="말머리">
+        {#each categories as c}<button type="button" aria-pressed={category === c.key} on:click={() => (category = c.key)}>{c.label}</button>{/each}
+      </div>
+      <small class="muted">{picked.hint}</small>
+      <textarea required maxlength="2000" rows="3" aria-label="메시지" placeholder={picked.placeholder} bind:value={body}></textarea>
+      <div class="room-composer-foot">
+        <small class="muted">{body.length}/2,000</small>
+        <button class="primary pill" disabled={busy || !body.trim()}>{picked.label}에 등록</button>
+      </div>
     </form>
-    <div class="actions">
-      <small
-        >최근 메시지 100개 · {connected
-          ? "실시간 연결됨"
-          : "수동 새로고침 가능"}</small
-      ><button disabled={busy} on:click={() => run(async () => {})}
-        >새로고침</button
-      >
+    <div class="room-toolbar">
+      <div class="segmented" role="group" aria-label="말머리 필터">
+        <button type="button" aria-pressed={filter === ""} on:click={() => (filter = "")}>전체<span class="tab-count">{rows.length}</span></button>
+        {#each categories as c}<button type="button" aria-pressed={filter === c.key} on:click={() => (filter = c.key)}>{c.label}{#if counts[c.key]}<span class="tab-count">{counts[c.key]}</span>{/if}</button>{/each}
+      </div>
+      <span class="room-live" class:on={connected}>{connected ? "실시간" : "수동 새로고침"}</span>
+      <button type="button" class="icon-button" aria-label="새로고침" title="새로고침" disabled={busy} on:click={() => run(async () => {})}><Icon name="refresh" size={17} /></button>
     </div>
-    {#each rows as m}<article class="entry">
-        <b>{m.nickname}</b> <small>{date(m.created_at)}</small>
-        <p class="body">{m.body}</p>
-        {#if m.owned}<button
-            disabled={busy}
-            on:click={() => {
-              if (confirm("메시지를 삭제할까요?"))
-                run(() => rpc("room_delete", { m: m.id }));
-            }}>삭제</button
-          >{:else}<button on:click={() => (reportId = m.id)}>신고</button>{/if}
-        {#if reportId === m.id}<form
+    <div class="room-list">
+    {#each shown as m (m.id)}<article class="room-post">
+        <div class="room-byline">
+          <b>{m.nickname}</b>
+          <span class="room-chip" data-category={m.category ?? "general"}>{labelOf(m.category)}</span>
+          <small class="muted">{date(m.created_at)}</small>
+          <span class="room-post-tools">
+            {#if m.owned}<button type="button" class="textbutton" disabled={busy}
+                on:click={() => { if (confirm("메시지를 삭제할까요?")) run(() => rpc("room_delete", { m: m.id })); }}>삭제</button>
+            {:else}<button type="button" class="textbutton" on:click={() => (reportId = reportId === m.id ? 0 : m.id)}>신고</button>{/if}
+          </span>
+        </div>
+        <p class="body">{#each pieces(m.body) as p}{#if p.link}<a href={p.text} target="_blank" rel="noopener noreferrer nofollow">{p.text}</a>{:else}{p.text}{/if}{/each}</p>
+        {#if reportId === m.id}<form class="room-report"
             on:submit|preventDefault={() =>
               run(async () => {
-                await rpc("report_item", {
-                  m: m.id,
-                  r: null,
-                  reason_in: reason,
-                });
+                await rpc("report_item", { m: m.id, r: null, reason_in: reason });
                 reportId = 0;
                 reason = "";
-              })}
-          >
-            <label
-              >신고 사유<input
-                required
-                maxlength="500"
-                bind:value={reason}
-              /></label
-            ><button disabled={busy}>신고 접수</button>
+              })}>
+            <input required maxlength="500" aria-label="신고 사유" placeholder="신고 사유" bind:value={reason} />
+            <button disabled={busy}>신고 접수</button>
+            <button type="button" class="textbutton" on:click={() => (reportId = 0)}>취소</button>
           </form>{/if}
-      </article>{:else}<p class="empty">첫 메시지를 남겨 주세요.</p>{/each}{/if}
+      </article>{:else}<p class="empty">{filter ? labelOf(filter) + " 글이 아직 없어요." : "첫 메시지를 남겨 주세요."}</p>{/each}
+    </div>
+    <small class="muted">일반 글은 최근 100개까지 보여요. 개변 공유·정보 글은 지울 때까지 남아요.</small>
+  {/if}
   {#if err}<p role="alert">{err}</p>{/if}
 </section>

@@ -77,7 +77,7 @@
       const args = reviewArgs({
         sid: data.card.id,
         rid: review?.id ?? null,
-        nick,
+        nick: asGuest ? nick : $profile?.nickname ?? nick,
         role,
         title: heading,
         body: content,
@@ -112,7 +112,9 @@
     </p>{/if}
   <!-- Two rows: who wrote it (nickname, guest password) and how they played (role, handout). -->
   <div class="formgrid">
-    <label>닉네임<input required maxlength="30" bind:value={nick} /></label>
+    <!-- Members always write under their profile nickname, so they see it instead of an input. -->
+    {#if asGuest}<label>닉네임<input required maxlength="30" bind:value={nick} /></label>
+    {:else}<div class="fixed-nick"><span>닉네임</span><output>{$profile?.nickname ?? nick}</output><small class="muted">회원 닉네임으로 작성돼요 · <a href="#/me">마이페이지에서 변경</a></small></div>{/if}
     {#if asGuest && !review}<label>비밀번호 · 수정·삭제용, 4자 이상<input type="password" required minlength="4" autocomplete="new-password" bind:value={password} /></label>{/if}
   </div>
   {#if asGuest}<div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">

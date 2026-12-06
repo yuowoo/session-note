@@ -84,6 +84,7 @@ export interface Detail {
 }
 export interface Message {
   id: number;
+  category?: "general" | "tip" | "info";
   nickname: string;
   body: string;
   created_at: string;
