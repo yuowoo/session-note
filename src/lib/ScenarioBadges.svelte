@@ -22,7 +22,7 @@
   /* Off the cover (detail page) the rule reads like the site's section kickers instead of a sticker. */
   .badges:not(.on-cover) .rule {
     padding: 0; border: 0; border-radius: 0; background: none;
-    color: var(--accent); font-size: .78rem; font-weight: 800; letter-spacing: .12em;
+    color: var(--accent); font-size: .78rem; font-weight: 700; letter-spacing: .12em;
   }
   .rating-badge { grid-column: 2; white-space: nowrap; }
   .badge :global(small) { font: inherit; }

@@ -52,7 +52,7 @@
   .primary-rating {
     background: var(--accent-soft); border-radius: 14px; padding: 1rem 1.15rem 1.1rem;
   }
-  .primary-rating legend { float: left; width: 100%; padding: 0; font-size: 1.15rem; font-weight: 800; }
+  .primary-rating legend { float: left; width: 100%; padding: 0; font-size: 1.15rem; font-weight: 700; }
   .primary-rating legend + small { clear: both; margin-bottom: .35rem; }
   .primary-rating .rating-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
   .primary-rating .choices { font-size: clamp(2.2rem, 9vw, 4.2rem); height: 72px; }
