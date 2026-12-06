@@ -134,5 +134,5 @@
       ? "공개 견본 · 창작 시나리오와 예시 리뷰"
       : "TRPG 시나리오 리뷰 아카이브"}</small
   >
-  <nav class="site-footer-links" aria-label="사이트 안내"><a href="#/about">크레딧</a><a href="#/about?kind=bug">오류 제보</a><a href="#/about?kind=takedown">게시 중단 요청</a></nav>
+  <nav class="site-footer-links" aria-label="사이트 안내"><a href="#/about">크레딧</a><a href="#/about?kind=bug">오류·개선 제안</a><a href="#/about?kind=takedown">게시 중단 요청</a></nav>
 </footer>

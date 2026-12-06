@@ -42,7 +42,7 @@
   }
 
   // Inquiry form: anyone may send one; members get the answer as a notification.
-  const kinds = [["bug", "오류 제보"], ["takedown", "게시 중단 요청"], ["other", "기타"]] as const;
+  const kinds = [["bug", "오류·개선 제안"], ["takedown", "게시 중단 요청"], ["other", "기타"]] as const;
   let kind: (typeof kinds)[number][0] = "bug", sid = "", body = "", contact = "", sending = false, sendErr = "";
   // Footer links ask for a kind (#/about?kind=takedown): pick it and bring the form into view.
   // With hash routing the query sits inside the hash. This runs after SvelteKit's own scroll reset.
@@ -57,7 +57,7 @@
   $: scenarios = [...$cards].sort((a, b) => a.title.localeCompare(b.title, "ko"));
   $: placeholder = kind === "takedown"
     ? "시나리오 이름, 권리자임을 알 수 있는 정보, 원하시는 조치(전체 삭제, 일부 숨김 등)를 적어 주세요."
-    : kind === "bug" ? "어떤 화면에서 무엇을 했을 때 어떤 문제가 있었는지 적어 주세요." : "하고 싶은 이야기를 자유롭게 적어 주세요.";
+    : kind === "bug" ? "어떤 화면에서 어떤 문제가 있었는지, 또는 바뀌었으면 하는 점을 적어 주세요." : "하고 싶은 이야기를 자유롭게 적어 주세요.";
   async function send() {
     if (sending) return;
     sendErr = "";
@@ -104,7 +104,7 @@
   <div>
     <div class="kicker">CONTACT</div>
     <h2>제보하기</h2>
-    <p class="muted">오류 제보와 게시 중단 요청을 여기에서 받아요. 보내 주신 내용은 관리자만 볼 수 있어요.</p>
+    <p class="muted">오류·개선 제안과 게시 중단 요청을 여기에서 받아요. 보내 주신 내용은 관리자만 볼 수 있어요.</p>
   </div>
   <form class="stack" on:submit|preventDefault={send}>
     <div class="segmented" role="group" aria-label="제보 종류">{#each kinds as [key, label]}<button type="button" aria-pressed={kind === key} on:click={() => (kind = key)}>{label}</button>{/each}</div>
