@@ -8,7 +8,7 @@
   type Kind = "bug" | "takedown" | "other";
   type Inquiry = { id: number; kind: Kind; sid: number | null; scenario: string | null; body: string; contact: string | null;
     member: boolean; nickname: string | null; answer: string | null; answered_at: string | null; closed_at: string | null; created_at: string };
-  const kindNames: Record<Kind, string> = { bug: "오류 제보", takedown: "게시 중단 요청", other: "기타" };
+  const kindNames: Record<Kind, string> = { bug: "오류·개선 제안", takedown: "게시 중단 요청", other: "기타" };
   const dispatch = createEventDispatcher<{ count: number }>();
   let rows: Inquiry[] = [], loading = true, error = "", view: "open" | "closed" = "open", filter: Kind | "" = "";
   let open = 0, answer = "", busy = false;
