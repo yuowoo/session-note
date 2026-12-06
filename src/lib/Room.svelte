@@ -60,7 +60,13 @@
   const labelOf = (c: Category | undefined) => categories.find(x => x.key === (c ?? "general"))!.label;
   let category: Category = "general", filter: Category | "" = "";
   $: picked = categories.find(c => c.key === category)!;
-  $: shown = (rows ?? []).filter(m => !filter || (m.category ?? "general") === filter);
+  let query = "";
+  $: term = query.trim().normalize("NFC").toLowerCase();
+  $: scope = filter ? labelOf(filter) : "전체";
+  $: shown = (rows ?? []).filter(m =>
+    (!filter || (m.category ?? "general") === filter) &&
+    (!term || m.body.normalize("NFC").toLowerCase().includes(term))
+  );
   $: counts = Object.fromEntries(categories.map(c => [c.key, (rows ?? []).filter(m => (m.category ?? "general") === c.key).length]));
   // Plain-text bodies; http(s) addresses become links that open in a new tab.
   function pieces(text: string) {
@@ -124,6 +130,11 @@
       <span class="room-live" class:on={connected}>{connected ? "실시간" : "수동 새로고침"}</span>
       <button type="button" class="icon-button" aria-label="새로고침" title="새로고침" disabled={busy} on:click={() => run(async () => {})}><Icon name="refresh" size={17} /></button>
     </div>
+    <div class="room-search" role="search" aria-label="커뮤니티 글 검색">
+      <input type="search" aria-label={scope + " 탭 글 내용 검색"} placeholder={scope + " 탭에서 글 내용 검색"} bind:value={query} />
+      {#if query}<button type="button" on:click={() => (query = "")}>지우기</button>{/if}
+    </div>
+    <small class="muted" role="status">{term ? scope + " · 검색 결과 " + shown.length + "개" : ""}</small>
     <div class="room-list">
     {#each shown as m (m.id)}<article class="room-post">
         <div class="room-byline">
@@ -149,7 +160,7 @@
             <button disabled={busy}>신고 접수</button>
             <button type="button" class="textbutton" on:click={() => (reportId = 0)}>취소</button>
           </form>{/if}
-      </article>{:else}<p class="empty">{filter ? labelOf(filter) + " 글이 아직 없어요." : "첫 메시지를 남겨 주세요."}</p>{/each}
+      </article>{:else}<p class="empty">{term ? "검색어와 일치하는 글이 없어요." : filter ? labelOf(filter) + " 글이 아직 없어요." : "첫 메시지를 남겨 주세요."}</p>{/each}
     </div>
     <small class="muted">일반 글은 최근 100개까지 보여요. 개변 공유·정보 글은 지울 때까지 남아요.</small>
   {/if}

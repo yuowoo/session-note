@@ -1155,6 +1155,9 @@ html { scrollbar-gutter: stable; }
 .room-composer .segmented { justify-self: start; }
 .room-composer textarea { width: 100%; }
 .room-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.room-search { display: flex; align-items: center; gap: .5rem; }
+.room-search input { flex: 1; min-width: 0; }
+.room-search + [role="status"]:empty { display: none; }
 .room-toolbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .room-toolbar .segmented { margin-right: auto; }
 .room-live { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; }
