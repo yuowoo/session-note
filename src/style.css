@@ -1123,3 +1123,30 @@ html { scrollbar-gutter: stable; }
 .account-panel hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .5rem 0; }
 .account-row { display: flex; align-items: center; gap: .75rem; }
 @media (max-width: 660px) { .scenario-form { --panel-pad: 1rem; } }
+
+/* Admin scenario form: related links close the intro group, set off by a divider. */
+.form-group > .link-editor { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: .85rem 0 0; margin: 0; }
+.form-group > .link-editor > legend { float: left; width: 100%; padding: 0; margin-bottom: .5rem; font-weight: 700; }
+.form-group > .link-editor > legend + * { clear: both; }
+
+/* Admin content list: left-aligned rows, the open one tinted, details indented like the report inbox. */
+.content-search { display: flex; gap: .5rem; }
+.content-search input { flex: 1; min-width: 0; }
+.content-notice { margin: 0; color: #2f6b45; font-weight: 600; }
+.content-list { display: grid; border-top: 1px solid var(--line); }
+.content-row { border-bottom: 1px solid var(--line); }
+.content-row.open { background: #f6efe6; }
+.content-row .manage-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; justify-items: start; align-items: center; gap: .15rem .75rem; width: 100%; padding: .65rem .75rem; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.content-row .manage-item:hover { background: #0000000a; }
+.manage-line { display: flex; align-items: baseline; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
+.manage-id { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.manage-hidden { padding: .05rem .5rem; border-radius: 30px; background: #ece6dc; color: var(--muted); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.manage-context { grid-column: 1; color: var(--muted); overflow-wrap: anywhere; }
+.manage-chevron { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+.content-detail { margin: 0 .75rem .75rem; padding: .25rem 0 .25rem .9rem; border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+.content-detail .body { white-space: pre-wrap; }
+.content-pages { display: flex; gap: .5rem; }
+.content-pages button { min-height: 0; padding: .3rem .9rem; border-radius: 999px; }
+.purge-button { color: #a3321f; }
+.purge-button:hover:not(:disabled) { border-color: #a3321f; }
+#content-manager > .segmented { align-self: flex-start; }

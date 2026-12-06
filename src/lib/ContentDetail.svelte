@@ -52,7 +52,7 @@
     {#if kind !== "comment" || detail.body != null}<button disabled={busy} on:click={() => start("edit")}>수정</button>{/if}
     {#if detail.hidden}<button disabled={busy} on:click={() => start("restore")}>복구</button>
     {:else if kind !== "comment" || detail.body != null}<button disabled={busy} on:click={() => start("hide")}>소프트 삭제</button>{/if}
-    <button disabled={busy} on:click={() => start("purge")}>영구 삭제</button>
+    <button class="purge-button" disabled={busy} on:click={() => start("purge")}>영구 삭제</button>
   </div>
   {#if action}<form class="comment-form" on:submit|preventDefault={submit}>
     {#if action === "edit"}

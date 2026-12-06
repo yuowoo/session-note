@@ -28,7 +28,7 @@
     {#if body !== null}<button on:click={() => open("edit")} disabled={busy}>댓글 수정</button>
       <button on:click={() => open("hide")} disabled={busy}>소프트 삭제</button>{/if}
     {#if hidden}<button on:click={() => open("restore")} disabled={busy}>복구</button>{/if}
-    <button on:click={() => open("purge")} disabled={busy}>영구 삭제</button>
+    <button class="purge-button" on:click={() => open("purge")} disabled={busy}>영구 삭제</button>
     {#if pending}<button on:click={() => open("dismiss")} disabled={busy}>신고 기각</button>{/if}
   </div>
   {#if mode && mode!=="purge"}<form class="comment-form" on:submit|preventDefault={submit}>

@@ -227,7 +227,20 @@
       <fieldset class="form-group"><legend>소개</legend>
         <label>한 줄 캐치프레이즈 (선택)<input bind:value={catchphrase} /></label>
         <label>공개 개요<textarea maxlength="700" bind:value={intro}></textarea></label>
+        <fieldset><legend>시나리오 분류</legend><div class="pills">
+          {#each structures as t}<label class="tagcheck"><input type="checkbox" bind:group={selectedTags} value={t}/>{t}</label>{/each}
+        </div></fieldset>
         <label>장르 (쉼표로 구분)<input bind:value={tags} /></label>
+        <fieldset class="link-editor"><legend>관련 링크</legend>
+          {#each links as link,i}
+            <div class="link-row">
+              <label>링크 이름<input required bind:value={link.name} placeholder="BOOTH" /></label>
+              <label>링크 URL<input required type="url" bind:value={link.url} placeholder="https://" /></label>
+              <button type="button" aria-label={(link.name || (i+1)+"번째 링크")+" 삭제"} on:click={() => links=links.filter((_,j)=>j!==i)}>삭제</button>
+            </div>
+          {/each}
+          <button type="button" class="fit" on:click={() => links=[...links,{name:"",url:""}]}>+ 링크 추가</button>
+        </fieldset>
       </fieldset>
 
       <fieldset class="form-group"><legend>플레이 조건</legend>
@@ -270,12 +283,9 @@
             </div>
           </div>
         </fieldset>
-        <fieldset><legend>시나리오 분류</legend><div class="pills">
-          {#each structures as t}<label class="tagcheck"><input type="checkbox" bind:group={selectedTags} value={t}/>{t}</label>{/each}
-        </div></fieldset>
       </fieldset>
 
-      <fieldset class="form-group"><legend>표지와 링크</legend>
+      <fieldset class="form-group"><legend>표지</legend>
         <div class="cover-editor">
           <div class="cover-preview">
             {#if coverPreview}<img src={coverPreview} alt="선택한 대표 이미지" />
@@ -296,16 +306,6 @@
             {/if}
           </div>
         </div>
-        <fieldset class="link-editor"><legend>관련 링크</legend>
-          {#each links as link,i}
-            <div class="link-row">
-              <label>링크 이름<input required bind:value={link.name} placeholder="BOOTH" /></label>
-              <label>링크 URL<input required type="url" bind:value={link.url} placeholder="https://" /></label>
-              <button type="button" aria-label={(link.name || (i+1)+"번째 링크")+" 삭제"} on:click={() => links=links.filter((_,j)=>j!==i)}>삭제</button>
-            </div>
-          {/each}
-          <button type="button" class="fit" on:click={() => links=[...links,{name:"",url:""}]}>+ 링크 추가</button>
-        </fieldset>
       </fieldset>
 
       <div class="save-bar">
