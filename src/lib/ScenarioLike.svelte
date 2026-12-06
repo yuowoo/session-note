@@ -22,12 +22,23 @@
     } catch (e) { error = friendly(e); ready = false; }
     finally { busy = false; }
   }
+  // The heart pops only when it fills, never when a like is taken back.
+  let pop = false;
+  async function press() {
+    if (!$profile) { loginHint = true; return; }
+    const wasLiked = state.liked;
+    await sync(true);
+    if (!wasLiked && state.liked) pop = true;
+  }
   onMount(() => { if ($demo) ready = true; else void sync(); });
 </script>
 
-<button type="button" class="reaction" class:hearted={state.liked} aria-pressed={state.liked}
-  disabled={busy || !ready} on:click={() => { if ($profile) void sync(true); else loginHint = true; }}>
-  <Icon name="heart" size={17}/> 좋아요 {state.count}
-</button>
-{#if loginHint}<small role="status">좋아요를 남기려면 <a href={"#/login?to="+sid}>회원 로그인</a>해 주세요.</small>{/if}
-{#if error}<small role="alert">{error} <button on:click={() => sync()}>다시 불러오기</button></small>{/if}
+<div class="scenario-like">
+  <button type="button" class="like-heart" class:hearted={state.liked} class:pop aria-pressed={state.liked}
+    aria-label={"좋아요 " + state.count + "개" + (state.liked ? ", 누름" : "")} title="좋아요"
+    disabled={busy || !ready} on:click={press} on:animationend={() => (pop = false)}>
+    <Icon name="heart" size={18}/><span>좋아요 {state.count}</span>
+  </button>
+  {#if loginHint}<small role="status">좋아요를 남기려면 <a href={"#/login?to="+sid}>회원 로그인</a>해 주세요.</small>{/if}
+  {#if error}<small role="alert">{error} <button on:click={() => sync()}>다시 불러오기</button></small>{/if}
+</div>

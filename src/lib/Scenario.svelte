@@ -63,7 +63,7 @@
     formTop: HTMLDivElement;
   async function load() {
     [data, rows] = await Promise.all([detail(sid), reviews(sid)]);
-    selected = selected.filter(id => data.keywords.some(k => k.id === id && k.hits > 0));
+    selected = selected.filter(id => data.keywords.some(k => k.id === id && k.hits > 0 && !k.personal));
     if (selected.length < 2) all = false;
   }
   async function run(fn: () => Promise<unknown>) {
@@ -104,6 +104,13 @@
     await tick();
     formTop?.scrollIntoView();
   }
+  // The header button opens a fresh review form on the public-reviews tab and scrolls to it.
+  async function writeReview() {
+    tab = "공개 리뷰";
+    await tick();
+    if (writing && !edit) { formTop?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    await run(() => openForm());
+  }
   function askGuest(id: number, action: "edit" | "remove") {
     guestAsk = { id, action };
     guestPw = "";
@@ -133,7 +140,8 @@
       busy = false;
     }
   }
-  $: keywords = (data?.keywords ?? []).filter(k => k.hits > 0)
+  // Stats and filters count base keywords only; personal keywords show on their review card alone.
+  $: keywords = (data?.keywords ?? []).filter(k => k.hits > 0 && !k.personal)
     .sort((a,b) => b.hits - a.hits || a.label.localeCompare(b.label, "ko") || a.id - b.id);
   $: useful = keywords.some(k => k.hits < rows.length);
   $: overallVoters = rows.filter(r => r.rating != null).length;
@@ -148,14 +156,19 @@
     <Cover card={data.card} />
     <div>
       <ScenarioBadges rule={data.card.system_name}/>
-        <div class="card-titles">
+      <div class="card-titles">
         <h1>{data.card.title}</h1> {#if data.card.translation}
         <p class="translation">{data.card.translation}</p>{/if}
       </div>
       {#if data.card.catchphrase}<p class="catchphrase">{data.card.catchphrase}</p>{/if}
-      <ScenarioLike {sid}/>
       <ScenarioMeta card={data.card} detailed/>
       <ScenarioTags tags={data.card.tags}/>
+      <!-- What a reader can do here, after reading everything about the scenario. -->
+      <div class="detail-actions">
+        <ScenarioLike {sid}/>
+        <button type="button" class="primary write-review" on:pointerenter={() => loadEditor().catch(() => {})}
+          on:click={writeReview}><Icon name="pen" size={16} />리뷰 남기기</button>
+      </div>
     </div>
   </section>
   {#if data.card.intro.trim()}
@@ -212,9 +225,9 @@
     <div class="sectionhead">
       <h2>플레이 리뷰 <em>{rows.length}</em></h2>
       <!-- 작성 폼의 편집기 청크를 미리 받아 둡니다. 실패해도 폼을 열 때 다시 시도합니다. -->
-      <button class="primary" on:pointerenter={() => loadEditor().catch(() => {})} on:focus={() => loadEditor().catch(() => {})}
-        on:click={() => run(() => openForm())}
-        ><Icon name="pen" size={16} />리뷰 작성</button
+      <button type="button" class="primary write-review" on:pointerenter={() => loadEditor().catch(() => {})} on:focus={() => loadEditor().catch(() => {})}
+        on:click={writeReview}
+        ><Icon name="pen" size={16} />리뷰 남기기</button
       >
     </div>
     <div bind:this={formTop}>
@@ -243,8 +256,17 @@
         </select></label>
       </div>
       {#if useful || selected.length}
-        <button class="review-filter-toggle" aria-expanded={filtersOpen} aria-controls="review-keywords"
-          on:click={() => filtersOpen = !filtersOpen}>후기 필터{selected.length ? ' · ' + selected.length : ''} {filtersOpen ? '▴' : '▾'}</button>
+        <div class="review-filter-head">
+          <button class="review-filter-toggle" aria-expanded={filtersOpen} aria-controls="review-keywords"
+            on:click={() => filtersOpen = !filtersOpen}>후기 필터{selected.length ? ' · ' + selected.length : ''} {filtersOpen ? '▴' : '▾'}</button>
+          {#if filtersOpen}
+            <div class="segmented" role="group" aria-label="키워드 조건" class:idle={selected.length < 2}
+              title={selected.length < 2 ? "키워드를 두 개 이상 고르면 적용돼요" : undefined}>
+              <button type="button" aria-pressed={!all} on:click={() => (all = false)}>하나라도 포함</button>
+              <button type="button" aria-pressed={all} on:click={() => (all = true)}>모두 포함</button>
+            </div>
+          {/if}
+        </div>
         <div id="review-keywords" hidden={!filtersOpen}>
           <div class="pills">{#each keywords as k (k.id)}
             <button aria-pressed={selected.includes(k.id)} class:chosen={selected.includes(k.id)}
@@ -252,16 +274,11 @@
           {/each}</div>
         </div>
       {/if}
-      {#if selected.length >= 2}
-        <label>키워드 조건<select bind:value={all}>
-          <option value={false}>선택한 키워드 중 하나라도 포함 (OR)</option>
-          <option value={true}>선택한 키워드 모두 포함 (AND)</option>
-        </select></label>
-      {/if}
       {#if role || selected.length}
         <div class="pills">{#each keywords.filter(k => selected.includes(k.id)) as k}
           <button aria-label={k.label + ' 해제'} on:click={() => toggle(k.id)}>{k.label} ×</button>
         {/each}
+          {#if selected.length >= 2}<small>{all ? "모두 포함" : "하나라도 포함"}</small>{/if}
           <button class="textbutton" on:click={resetFilters}>필터 초기화</button>
         </div>
         <small role="status">전체 {rows.length}건 중 {visible.length}건</small>
@@ -299,7 +316,7 @@
           </form>{/if}
         <div class="overall-score"><small>전체 만족도</small> <Stars score={r.rating} /></div>
         <div class="review-subscores">
-          {#each data.criteria.filter(k => !k.kp_only || r.points[k.id] != null) as k}
+          {#each data.criteria.filter(k => r.points[k.id] != null) as k}
             <div><span>{k.label}</span><Stars score={r.points[k.id]} /></div>
           {/each}
         </div>
