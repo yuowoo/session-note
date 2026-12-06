@@ -96,8 +96,11 @@
         <div class="hero-copy" inert={depth !== 0}>
           <div class="hero-panel">
             <div class="kicker hero-rank"><Icon name={reasons[reason].icon} size={15} /> {reasons[reason].label}</div>
-            <h1 use:fitText={{ text: card.title, min: 18 }}>{card.title}</h1>
-            {#if card.translation?.trim()}<div class="hero-translation">{card.translation}</div>{/if}
+            <!-- The title fits its line on its own first; the translation sits beside it only if the rest of the line has room. -->
+            <div class="hero-titleline">
+              <h1 use:fitText={{ text: card.title, min: 18 }}>{card.title}</h1>
+              {#if card.translation?.trim()}<span class="hero-translation">{card.translation}</span>{/if}
+            </div>
             {#if description}<p class="hero-intro">{description}</p>{/if}
           </div>
           <div class="hero-actions">
