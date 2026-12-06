@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import type { RealtimeChannel } from "@supabase/supabase-js";
   import { db, profile, rpc, friendly } from "./api";
   import { date, type Message } from "./model";
@@ -60,12 +60,21 @@
   const labelOf = (c: Category | undefined) => categories.find(x => x.key === (c ?? "general"))!.label;
   let category: Category = "general", filter: Category | "" = "";
   $: picked = categories.find(c => c.key === category)!;
+  // Search is folded behind an icon so its box is not mistaken for the composer.
   let query = "";
   let term = "";
+  let searching = false, searchInput: HTMLInputElement;
   $: if (query === "") term = "";
   function search() {
     term = query.trim().normalize("NFC").toLowerCase();
   }
+  async function openSearch() {
+    if (searching) { closeSearch(); return; }
+    searching = true;
+    await tick();
+    searchInput?.focus();
+  }
+  function closeSearch() { searching = false; query = ""; term = ""; }
   $: scope = filter ? labelOf(filter) : "전체";
   $: shown = (rows ?? []).filter(m =>
     (!filter || (m.category ?? "general") === filter) &&
@@ -116,6 +125,7 @@
           toast(picked.label + "에 등록했어요.");
           if (filter && filter !== category) filter = "";
         })}>
+      <strong class="room-composer-title">글쓰기</strong>
       <div class="segmented" role="group" aria-label="말머리">
         {#each categories as c}<button type="button" aria-pressed={category === c.key} on:click={() => (category = c.key)}>{c.label}</button>{/each}
       </div>
@@ -132,17 +142,21 @@
         {#each categories as c}<button type="button" aria-pressed={filter === c.key} on:click={() => (filter = c.key)}>{c.label}{#if counts[c.key]}<span class="tab-count">{counts[c.key]}</span>{/if}</button>{/each}
       </div>
       <span class="room-live" class:on={connected}>{connected ? "실시간" : "수동 새로고침"}</span>
+      <button type="button" class="icon-button" class:active={searching || !!term} aria-label="글 검색" title="글 검색"
+        aria-expanded={searching} aria-controls="room-search" on:click={openSearch}><Icon name="search" size={17} /></button>
       <button type="button" class="icon-button" aria-label="새로고침" title="새로고침" disabled={busy} on:click={() => run(async () => {})}><Icon name="refresh" size={17} /></button>
     </div>
-    <form class="room-search" role="search" aria-label="커뮤니티 글 검색" on:submit|preventDefault={search}>
+    {#if searching}<form class="room-search" id="room-search" role="search" aria-label="커뮤니티 글 검색" on:submit|preventDefault={search}>
       <div class="room-search-field">
         <button class="room-search-submit" type="submit" aria-label="검색" title="검색"><Icon name="search" size={17} /></button>
-        <input type="search" enterkeyhint="search" aria-label={scope + " 탭 글 내용 검색"} placeholder="검색" bind:value={query} />
+        <input type="search" enterkeyhint="search" aria-label={scope + " 탭 글 내용 검색"} placeholder={scope + "에서 검색"}
+          bind:this={searchInput} bind:value={query} on:keydown={e => { if (e.key === "Escape") closeSearch(); }} />
         {#if query.trim()}
           <button class="room-search-go" type="submit" aria-label="입력한 검색어로 검색" title="검색하기"><Icon name="arrowRight" size={18} /></button>
         {/if}
+        <button class="room-search-close" type="button" aria-label="검색 닫기" title="검색 닫기" on:click={closeSearch}>×</button>
       </div>
-    </form>
+    </form>{/if}
     <small class="muted" role="status">{term ? scope + " · 검색 결과 " + shown.length + "개" : ""}</small>
     <div class="room-list">
     {#each shown as m (m.id)}<article class="room-post">

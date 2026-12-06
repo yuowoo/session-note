@@ -1199,12 +1199,16 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .room-composer { display: grid; gap: .5rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: #fffdf9; }
 .room-composer .segmented { justify-self: start; }
 .room-composer textarea { width: 100%; }
+.room-composer-title { font-size: .95rem; }
+.room-search-close { position: absolute; inset-inline-end: .35rem; top: 50%; transform: translateY(-50%); width: 2rem; height: 2rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1.3rem; line-height: 1; }
+.icon-button.active { border-color: #34463d; background: #34463d; color: #fff; }
 .room-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .room-search { display: flex; align-items: center; gap: .5rem; }
 .room-search-field { position: relative; flex: 1; min-width: 0; }
 .room-search-submit { position: absolute; inset-block: 2px; inset-inline-start: 2px; width: 2.5rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: inherit; background: transparent; color: var(--muted); }
-.room-search-field input { width: 100%; padding-inline: 2.8rem; }
-.room-search-go { position: absolute; inset-inline-end: .4rem; top: 50%; transform: translateY(-50%); width: 2rem; height: 2rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: white; }
+.room-search-field input { width: 100%; padding-inline: 2.8rem 5.2rem; background: #f6f4ee; }
+.room-search-field input::-webkit-search-cancel-button { display: none; }
+.room-search-go { position: absolute; inset-inline-end: 2.5rem; top: 50%; transform: translateY(-50%); width: 2rem; height: 2rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: white; }
 .room-search + [role="status"]:empty { display: none; }
 .room-toolbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .room-toolbar .segmented { margin-right: auto; }
