@@ -738,20 +738,12 @@ h4 {
   .wrap {
     width: calc(100% - 2rem);
   }
-  .nav {
-    gap: 0.9rem;
-    min-height: 62px;
-  }
   .brand {
     font-size: 1.3rem;
   }
   .logo svg {
     width: 27px;
   }
-  nav {
-    gap: 0.75rem;
-  }
-  nav a,
   .account {
     font-size: 0.82rem;
   }
@@ -827,8 +819,28 @@ h4 {
   .bars button {
     gap: 0.2rem;
   }
-  .nav:has(a[href="#/admin"]) {
+  /* Phones: brand and account on the first row, the menu on its own row below, nothing broken mid-word. */
+  .nav {
     flex-wrap: wrap;
+    gap: 0 0.75rem;
+    min-height: 0;
+    padding-top: 0.55rem;
+  }
+  .brand,
+  .account,
+  nav a {
+    white-space: nowrap;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    gap: 1.4rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  nav a {
+    padding-block: 0.65rem;
+    font-size: 0.9rem;
   }
   .inlineform {
     flex-wrap: wrap;
@@ -843,6 +855,8 @@ h4 {
 .cover-preview img { width: min(100%, 20rem); max-height: 14rem; object-fit: contain; }
 
 html { scrollbar-gutter: stable; }
+/* Korean lines break between words, not inside them; very long words (URLs) still wrap. */
+body { word-break: keep-all; overflow-wrap: break-word; }
 .review-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; min-width: 0; }
 .review-byline { display: flex; justify-content: space-between; align-items: start; gap: .5rem; min-width: 0; }
 .review-byline .meta { margin: 0; min-width: 0; gap: .25rem .6rem; overflow-wrap: anywhere; }
@@ -895,6 +909,7 @@ html { scrollbar-gutter: stable; }
 .party-range { display: flex; align-items: center; gap: .5rem; }
 .party-range input { width: 5.5rem; }
 .party-input .tagcheck:has(input:disabled) { opacity: .45; }
+.tagcheck:has(input[type="checkbox"]:checked) { border-color: #34463d; background: #e6ece4; color: #24332b; }
 .party-summary { margin: 0; color: var(--accent); font-weight: 700; }
 /* Filter buttons share the chip look: pill shape, chip size and weight, the same selected green. */
 .party-all { flex: none; min-width: 4.5rem; border-radius: 30px; font-weight: 600; }
@@ -911,7 +926,13 @@ html { scrollbar-gutter: stable; }
 .scenario-filters select { max-width: 100%; }
 .scenario-filters .tagcheck, .stack .tagcheck { flex-direction: row; }
 .chosen-filters { margin-block: .75rem; }
-@media (max-width: 680px) { .party-row { align-items: flex-start; } }
+@media (max-width: 680px) {
+  .party-row { align-items: flex-start; }
+  /* Admin form: the label takes its own line and the range or chips sit below it, inside the screen. */
+  .party-input .party-row { flex-wrap: wrap; gap: .4rem .75rem; }
+  .party-input .party-row > :not(.party-toggle) { flex: 1 1 100%; min-width: 0; }
+  .party-range input { width: 4.75rem; }
+}
 
 .review-controls { display: grid; gap: .65rem; margin-block: 1rem; min-width: 0; }
 .review-selects { display: grid; grid-template-columns: repeat(2,minmax(0,12rem)); gap: .75rem; }
@@ -1026,6 +1047,16 @@ html { scrollbar-gutter: stable; }
 /* The spoiler tool stands apart from the formatting buttons: its own label and the accent outline. */
 .rich-toolbar .tool-spoiler { margin-left: auto; padding-inline: .75rem; border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .rich-toolbar .tool-spoiler:hover:not(:disabled) { background: #faf0e9; }
+/* Phones: the formatting buttons share one even row and the spoiler button takes the row below. */
+@media (max-width: 660px) {
+  .rich-toolbar button:not(.tool-spoiler) { flex: 1 1 0; min-width: 0; padding-inline: 0; }
+  .rich-toolbar .tool-spoiler { flex-basis: 100%; margin-left: 0; }
+  /* Review keyword chips: the chip's color shows the choice, so the small box is hidden and two chips fit per row. */
+  .keyword-row .pills { gap: .35rem; }
+  .keyword-row .tagcheck { position: relative; padding: .45rem .7rem; font-size: .84rem; }
+  .keyword-row .tagcheck input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+  .keyword-row .tagcheck:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
 .rich-input .spoiler-block { border-left: 3px solid var(--accent); }
 
 /* Review form: every section title reads at one size. */
@@ -1040,7 +1071,7 @@ html { scrollbar-gutter: stable; }
 .keyword-add input { width: 12rem; padding: .5rem .7rem; border-radius: 30px; }
 .keyword-add .keyword-icon { width: 3.2rem; text-align: center; }
 .keyword-add .primary { border-radius: 30px; }
-@media (max-width: 680px) { .keyword-row { flex-direction: column; gap: .35rem; } .keyword-kind { padding-top: 0; } }
+@media (max-width: 680px) { .keyword-row { flex-direction: column; align-items: stretch; gap: .35rem; } .keyword-kind { padding-top: 0; } }
 
 /* Review card: rated sub-scores only, compact; reactions stay small beside the text. */
 .review-subscores:empty { display: none; }
@@ -1052,14 +1083,24 @@ html { scrollbar-gutter: stable; }
 
 /* Page tabs on the admin page and My Page: the site's segmented toggle, scrolling sideways on narrow screens. */
 .page-tabs { overflow-x: auto; margin: 0 0 1rem; padding-bottom: 2px; scrollbar-width: none; }
-.page-tabs .segmented[role="group"] { flex-wrap: nowrap; }
 .page-tabs .segmented button { white-space: nowrap; padding: .45rem 1rem; font-size: .9rem; font-weight: 600; }
 .tab-badge, .tab-count { display: inline-block; margin-left: .35rem; min-width: 1.3em; padding: 0 .35em; border-radius: 999px; font-size: .75rem; line-height: 1.45; text-align: center; }
 .tab-badge { background: var(--accent); color: #fff; }
 .tab-count { background: #0000000f; color: inherit; }
 [aria-pressed="true"] > .tab-count { background: #ffffff33; }
 .pill { border-radius: 999px; }
-.segmented[role="group"] { flex-wrap: wrap; }
+/* Toggles stay on one row: on narrow screens they tighten and, if still too wide, scroll sideways instead of wrapping lopsidedly. */
+.segmented[role="group"] { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.segmented[role="group"]::-webkit-scrollbar { display: none; }
+.segmented[role="group"] > button { flex: none; white-space: nowrap; }
+@media (max-width: 660px) {
+  .segmented[role="group"] > button { padding-inline: .65rem; }
+  .segmented[role="group"] .tab-count { margin-left: .25rem; }
+  /* Four-way toggles with long labels or counts: tighter still so they fit a phone row. */
+  #content-manager > .segmented > button,
+  .room-toolbar .segmented > button { padding-inline: .45rem; font-size: .8rem; }
+  .room-toolbar .tab-count { padding: 0 .3em; }
+}
 
 /* Admin: report inbox */
 .report-row { border-top: 1px solid var(--line); padding-block: .6rem; }
@@ -1167,6 +1208,7 @@ html { scrollbar-gutter: stable; }
 .room-search + [role="status"]:empty { display: none; }
 .room-toolbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .room-toolbar .segmented { margin-right: auto; }
+.room-toolbar .room-live { margin-left: auto; }
 .room-live { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; }
 .room-live::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #c9c4b8; }
 .room-live.on::before { background: #3f8a5a; }
