@@ -4,6 +4,27 @@
   import { date, type Review, type ReviewComment } from "./model";
   import CommentTools from "./CommentTools.svelte";
   import Icon from "./Icon.svelte";
+  import CommentMenu from "./CommentMenu.svelte";
+  // One "···" menu per comment, like reviews: own edit/delete, report, and admin moderation.
+  let tools: Record<number, CommentTools> = {};
+  function menuFor(c: ReviewComment, admin: boolean, member: boolean) {
+    const items: { key: string; label: string; danger?: boolean }[] = [];
+    const live = !isDeleted(c);
+    if (live && c.owned && !admin) items.push({ key: "own-edit", label: "수정" }, { key: "own-remove", label: "삭제" });
+    if (live && member && !c.owned && !admin) items.push({ key: "report", label: "신고" });
+    if (admin) {
+      if (live) items.push({ key: "edit", label: "관리자 권한으로 수정" }, { key: "hide", label: "관리자 권한으로 소프트 삭제" });
+      if (c.admin_hidden) items.push({ key: "restore", label: "관리자 권한으로 복구" });
+      items.push({ key: "purge", label: "관리자 권한으로 영구 삭제", danger: true });
+    }
+    return items;
+  }
+  function pick(c: ReviewComment, key: string) {
+    if (key === "own-edit") void compose(c, true);
+    else if (key === "own-remove") void mutate(c);
+    else if (key === "report") { reporting = c.id; reason = ""; }
+    else tools[c.id]?.open(key);
+  }
   import { toast } from "./toast";
   let reporting = 0, reason = "";
   async function report(c:number) {
@@ -80,25 +101,22 @@
   {:else}
     {#each rows as c (c.id)}
       <article class="review-comment" class:is-reply={c.parent !== null}>
-        {#if isDeleted(c)}<p class="muted">{c.admin_hidden ? "관리자에 의해 삭제된 댓글입니다." : "삭제된 댓글입니다."}</p>
+        {#if isDeleted(c)}<div class="comment-byline"><p class="muted">{c.admin_hidden ? "관리자에 의해 삭제된 댓글입니다." : "삭제된 댓글입니다."}</p>
+          <CommentMenu items={menuFor(c, !!$profile?.admin, !!$profile)} {busy} on:pick={e => pick(c, e.detail)} /></div>
         {:else}
-          <div class="comment-byline"><strong>{c.nickname}</strong><time datetime={c.created_at}>{date(c.created_at)}</time>{#if c.spoiler}<span class="spoiler-chip">스포일러</span>{/if}{#if c.admin_edited}<small>관리자에 의해 수정됨</small>{/if}</div>
+          <div class="comment-byline"><strong>{c.nickname}</strong><time datetime={c.created_at}>{date(c.created_at)}</time>{#if c.spoiler}<span class="spoiler-chip">스포일러</span>{/if}{#if c.admin_edited}<small>관리자에 의해 수정됨</small>{/if}
+            <CommentMenu items={menuFor(c, !!$profile?.admin, !!$profile)} {busy} on:pick={e => pick(c, e.detail)} /></div>
           {#if c.body !== null}<p class="body">{c.body}</p>
           {:else if opened[c.id] !== undefined}<p class="body">{opened[c.id]}</p>
             <button type="button" class="textbutton comment-spoiler-hide" on:click={() => closeSpoiler(c)}>스포일러 다시 가리기</button>
           {:else}<button type="button" class="spoiler-cover" disabled={busy} on:click={() => openSpoiler(c)}><Icon name="lock" size={16} />스포일러가 포함된 {c.parent === null ? "댓글" : "답글"} 보기</button>{/if}
-          <div class="comment-actions">
-            {#if c.parent === null}<button disabled={busy} on:click={() => compose(c)}>답글</button>{/if}
-            {#if c.owned && !$profile?.admin}<button disabled={busy} on:click={() => compose(c,true)}>수정</button>
-              <button disabled={busy} on:click={() => mutate(c)}>삭제</button>{/if}
-            {#if $profile && !c.owned}<button on:click={() => {reporting=c.id;reason="";}}>신고</button>{/if}
-          </div>
+          {#if c.parent === null}<div class="comment-actions"><button class="textbutton" disabled={busy} on:click={() => compose(c)}>답글</button></div>{/if}
           {#if reporting===c.id}<form class="comment-form" on:submit|preventDefault={() => report(c.id)}>
             <label>신고 사유<textarea bind:value={reason} maxlength="500" required></textarea></label>
             <div class="actions"><button type="button" on:click={() => reporting=0}>취소</button><button disabled={busy || !reason.trim()}>신고 접수</button></div>
           </form>{/if}
         {/if}
-        {#if $profile?.admin}<CommentTools cid={c.id} body={c.body} hidden={c.admin_hidden} on:changed={read}/>{/if}
+        {#if $profile?.admin}<CommentTools bind:this={tools[c.id]} inline={false} cid={c.id} body={c.body} hidden={c.admin_hidden} on:changed={read}/>{/if}
       </article>
     {:else}{#if !error}<p class="muted">아직 댓글이 없어요.</p>{/if}{/each}
   {/if}
