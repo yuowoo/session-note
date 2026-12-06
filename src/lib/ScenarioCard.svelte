@@ -10,8 +10,7 @@
 <a class="card" href={"#/scenario/" + card.id}
   ><div class="thumb">
     <Cover {card} />
-    <ScenarioBadges rule={card.system_name} score={card.rating}
-      voters={card.rating_count ?? (card.rating == null ? 0 : card.review_count)} onCover/>
+    <ScenarioBadges rule={card.system_name} score={card.rating} onCover/>
   </div>
   <div class="cardbody">
     <div class="card-titles">

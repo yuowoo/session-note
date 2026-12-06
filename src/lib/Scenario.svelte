@@ -326,20 +326,23 @@
               <button class="primary" disabled={busy}>{guestAsk.action === "edit" ? "확인" : "삭제"}</button>
             </div>
           </form>{/if}
-        <div class="overall-score"><small>전체 만족도</small> <Stars score={r.rating} /></div>
-        <div class="review-subscores">
-          {#each data.criteria.filter(k => r.points[k.id] != null) as k}
-            <div><span>{k.label}</span><Stars score={r.points[k.id]} /></div>
-          {/each}
-        </div>
-        {#if r.legacy_points}
-          <small>이전 평가 항목</small>
+        <!-- Scores sit in one tinted box so the review title below reads as the start of the text. -->
+        <div class="review-ratings">
+          <div class="overall-score"><small>전체 만족도</small> <Stars score={r.rating} /></div>
           <div class="review-subscores">
-            {#each Object.entries(r.legacy_points) as [label, score]}
-              <div><span>{label}</span><Stars {score} /></div>
+            {#each data.criteria.filter(k => r.points[k.id] != null) as k}
+              <div><span>{k.label}</span><Stars score={r.points[k.id]} /></div>
             {/each}
           </div>
-        {/if}
+          {#if r.legacy_points}
+            <small>이전 평가 항목</small>
+            <div class="review-subscores">
+              {#each Object.entries(r.legacy_points) as [label, score]}
+                <div><span>{label}</span><Stars {score} /></div>
+              {/each}
+            </div>
+          {/if}
+        </div>
         {#if r.spoiler && !expanded[r.id]}
           <button id={"spoiler-toggle-"+r.id} class="spoiler-cover" aria-expanded="false" disabled={busy}
             on:click={() => run(async () => {
@@ -348,7 +351,7 @@
               await tick();
               document.getElementById("spoiler-toggle-"+r.id)?.focus({preventScroll:true});
             })}><Icon name="lock" size={16} />스포일러가 포함된 리뷰 보기</button>
-        {:else}<h3>{expanded[r.id]?.title ?? r.title}</h3>
+        {:else}{#if expanded[r.id]?.title ?? r.title}<h3>{expanded[r.id]?.title ?? r.title}</h3>{/if}
           <!-- 본문 안 [[spoiler]] 자리에 부분 스포일러를 놓습니다. 전체 스포일러 리뷰는 펼친 뒤에만 여기까지 옵니다. -->
           <ReviewBody body={expanded[r.id]?.body ?? r.body} sectionIds={r.section_ids ?? []}
             sectionTitles={expanded[r.id]?.section_titles ?? r.section_titles} />

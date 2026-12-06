@@ -146,7 +146,7 @@
     </ul>
     <RichEditor mode="review" label={(hidden ? "후기 제목과 본문" : "후기 제목과 공개 후기") + ". 첫 줄이 제목이에요."}
       bind:title={heading} bind:body={content} bind:sections />
-    <small class="rich-count" aria-live="polite">첫 줄이 제목이에요 ·
+    <small class="rich-count" aria-live="polite">첫 줄이 제목이에요 · 제목이나 본문 중 하나만 써도 돼요 ·
       <span class:over={charCount(heading) > TITLE_MAX}>제목 {count(charCount(heading))}/{TITLE_MAX}</span> ·
       <span class:over={charCount(content) > BODY_MAX}>본문 {count(charCount(content))}/{count(BODY_MAX)}</span>
       {#if sections.length} · <span class:over={sections.length > SECTION_MAX}>스포일러 블록 {sections.length}/{SECTION_MAX}</span>

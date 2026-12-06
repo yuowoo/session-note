@@ -225,6 +225,21 @@ test("회원 리뷰는 보낸 닉네임과 상관없이 프로필 닉네임으�
     assert.equal(row.nickname, "고정 닉네임");
   } finally { await db.exec("rollback"); }
 });
+test("리뷰는 제목이나 본문 중 하나만 있어도 저장되고 둘 다 비면 거부", async () => {
+  await db.exec("reset role; begin");
+  try {
+    const user = crypto.randomUUID();
+    await exec("insert into auth.users values($1)", [user]);
+    await login(user);
+    await value("select public.profile_save('한쪽만')");
+    const titleOnly = await value("select public.save_titled_review(1,null,'','PL','제목만','',false,'{\"overall\":4}','{}',null,'{}','{}')");
+    const bodyOnly = await value("select public.save_titled_review(1,null,'','PL','','본문만',false,'{\"overall\":4}','{}',null,'{}','{}')");
+    const feed = await value("select public.review_feed(1,false)");
+    assert.equal(feed.find(x => x.id === titleOnly).body, "");
+    assert.equal(feed.find(x => x.id === bodyOnly).title, "");
+    await fails("select public.save_titled_review(1,null,'','PL','  ','  ',false,'{\"overall\":4}','{}',null,'{}','{}')", [], /reviews_title_or_body|check/);
+  } finally { await db.exec("rollback"); }
+});
 test("완주자 방 말머리: 기본 일반, 개변 공유·정보 저장, 잘못된 말머리 거부", async () => {
   await db.exec("reset role; begin");
   try {

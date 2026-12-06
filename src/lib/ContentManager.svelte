@@ -42,7 +42,7 @@
     <div class="content-list">
     {#each rows as row (row.id)}<article class="content-row" class:open={selected === row.id}>
       <button class="manage-item" aria-expanded={selected === row.id} on:click={() => (selected = selected === row.id ? 0 : row.id)}>
-        <span class="manage-line"><span class="manage-id">#{row.id}</span>{#if row.hidden}<span class="manage-hidden">숨김</span>{/if}<strong>{row.label}</strong></span>
+        <span class="manage-line"><span class="manage-id">#{row.id}</span>{#if row.hidden}<span class="manage-hidden">숨김</span>{/if}<strong>{row.label || "(제목 없음)"}</strong></span>
         {#if kind !== "scenario" && row.context}<small class="manage-context">{row.context}</small>{/if}
         <span class="manage-chevron" aria-hidden="true">{selected === row.id ? "▴" : "▾"}</span></button>
       {#if selected === row.id}<div class="content-detail">{#key row.id}<ContentDetail {kind} id={row.id}

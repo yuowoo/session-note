@@ -15,7 +15,8 @@
     <div class="byline" class:stacked={detailed}>
       {#if card.writer?.trim()}<span><Icon name="pen" size={15}/>라이터 · {card.writer}</span>{/if}
       {#if card.players > 0}<span><Icon name="users" size={15}/>{partyLabel(card)}</span>{/if}
-      {#if !detailed}<span aria-label={"시나리오 좋아요 " + (card.scenario_likes ?? 0) + "개"}><Icon name="heart" size={15}/>{card.scenario_likes ?? 0}</span>{/if}
+      {#if !detailed}<span aria-label={"시나리오 좋아요 " + (card.scenario_likes ?? 0) + "개"}><Icon name="heart" size={15}/>{card.scenario_likes ?? 0}</span>
+        <span aria-label={"리뷰 " + card.review_count + "개"}><Icon name="comment" size={15}/>{card.review_count}</span>{/if}
     </div>
   {/if}
   {#if detailed}
