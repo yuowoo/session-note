@@ -61,7 +61,10 @@
   let category: Category = "general", filter: Category | "" = "";
   $: picked = categories.find(c => c.key === category)!;
   let query = "";
-  $: term = query.trim().normalize("NFC").toLowerCase();
+  let term = "";
+  function search() {
+    term = query.trim().normalize("NFC").toLowerCase();
+  }
   $: scope = filter ? labelOf(filter) : "전체";
   $: shown = (rows ?? []).filter(m =>
     (!filter || (m.category ?? "general") === filter) &&
@@ -130,10 +133,13 @@
       <span class="room-live" class:on={connected}>{connected ? "실시간" : "수동 새로고침"}</span>
       <button type="button" class="icon-button" aria-label="새로고침" title="새로고침" disabled={busy} on:click={() => run(async () => {})}><Icon name="refresh" size={17} /></button>
     </div>
-    <div class="room-search" role="search" aria-label="커뮤니티 글 검색">
-      <input type="search" aria-label={scope + " 탭 글 내용 검색"} placeholder={scope + " 탭에서 글 내용 검색"} bind:value={query} />
-      {#if query}<button type="button" on:click={() => (query = "")}>지우기</button>{/if}
-    </div>
+    <form class="room-search" role="search" aria-label="커뮤니티 글 검색" on:submit|preventDefault={search}>
+      <div class="room-search-field">
+        <button class="room-search-submit" type="submit" aria-label="검색" title="검색"><Icon name="search" size={17} /></button>
+        <input type="search" enterkeyhint="search" aria-label={scope + " 탭 글 내용 검색"} placeholder="검색" bind:value={query} />
+      </div>
+      {#if query || term}<button type="button" on:click={() => { query = ""; term = ""; }}>지우기</button>{/if}
+    </form>
     <small class="muted" role="status">{term ? scope + " · 검색 결과 " + shown.length + "개" : ""}</small>
     <div class="room-list">
     {#each shown as m (m.id)}<article class="room-post">
