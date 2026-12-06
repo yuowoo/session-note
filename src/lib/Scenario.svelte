@@ -167,7 +167,14 @@
   $: visible = filterReviews(rows, role, selected, all, sort);
 </script>
 
-<a class="crumb" href="#/">시나리오 탐색</a> <span class="muted"> / 상세</span>
+<!-- Same page heading as 탐색, 마이페이지 and 관리; the link on the right goes back to the list. -->
+<div class="sectionhead pagehead">
+  <div>
+    <div class="kicker">SCENARIO ARCHIVE</div>
+    <h1>시나리오 상세</h1>
+  </div>
+  <a class="back-link" href="#/">← 시나리오 탐색</a>
+</div>
 {#if err}<p role="alert">
     {err} <button on:click={() => run(load)}>다시 불러오기</button>
   </p>{/if}

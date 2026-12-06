@@ -3,6 +3,7 @@
   import { demo, friendly, profile, rpc } from "./api";
   import { date, type Review, type ReviewComment } from "./model";
   import CommentTools from "./CommentTools.svelte";
+  import Icon from "./Icon.svelte";
   import { toast } from "./toast";
   let reporting = 0, reason = "";
   async function report(c:number) {
@@ -14,7 +15,17 @@
   export let review: Review;
   const dispatch = createEventDispatcher<{count:number}>();
   let rows: ReviewComment[] = [], loading = true, busy = false, error = "";
-  let draft = "", target: ReviewComment | null = null, editing = false, loginHint = false;
+  let draft = "", target: ReviewComment | null = null, editing = false, loginHint = false, hideDraft = false;
+  // Spoiler comments: text fetched one at a time when the reader opens it.
+  let opened: Record<number, string> = {};
+  const isDeleted = (c: ReviewComment) => c.deleted ?? c.body === null;
+  async function openSpoiler(c: ReviewComment) {
+    if (busy) return;
+    busy = true; error = "";
+    try { opened = { ...opened, [c.id]: await rpc<string>("open_review_comment", { c: c.id }) }; }
+    catch (e) { error = friendly(e); } finally { busy = false; }
+  }
+  function closeSpoiler(c: ReviewComment) { const { [c.id]: _, ...rest } = opened; opened = rest; }
   let input: HTMLTextAreaElement;
   function order(comments: ReviewComment[]) {
     const children = new Map<number, ReviewComment[]>();
@@ -43,6 +54,7 @@
     target = c;
     editing = edit;
     draft = edit ? c?.body ?? "" : "";
+    hideDraft = edit ? !!c?.spoiler : false;
     await tick();
     input?.focus();
   }
@@ -55,8 +67,8 @@
     try {
       if (remove) await rpc("remove_review_comment", {r:review.id,c:remove.id});
       else await rpc("save_review_comment", {r:review.id,c:editing ? target?.id : null,
-        parent:editing ? null : target?.id ?? null, content:draft.trim()});
-      if (!remove || target?.id === remove.id) { target = null; editing = false; draft = ""; }
+        parent:editing ? null : target?.id ?? null, content:draft.trim(), hidden:hideDraft});
+      if (!remove || target?.id === remove.id) { target = null; editing = false; draft = ""; hideDraft = false; }
       await load();
       toast(done);
     } catch (e) { error = friendly(e); }
@@ -68,10 +80,13 @@
   {:else}
     {#each rows as c (c.id)}
       <article class="review-comment" class:is-reply={c.parent !== null}>
-        {#if c.body === null}<p class="muted">{c.admin_hidden ? "관리자에 의해 삭제된 댓글입니다." : "삭제된 댓글입니다."}</p>
+        {#if isDeleted(c)}<p class="muted">{c.admin_hidden ? "관리자에 의해 삭제된 댓글입니다." : "삭제된 댓글입니다."}</p>
         {:else}
-          <div class="comment-byline"><strong>{c.nickname}</strong><time datetime={c.created_at}>{date(c.created_at)}</time>{#if c.admin_edited}<small>관리자에 의해 수정됨</small>{/if}</div>
-          <p class="body">{c.body}</p>
+          <div class="comment-byline"><strong>{c.nickname}</strong><time datetime={c.created_at}>{date(c.created_at)}</time>{#if c.spoiler}<span class="spoiler-chip">스포일러</span>{/if}{#if c.admin_edited}<small>관리자에 의해 수정됨</small>{/if}</div>
+          {#if c.body !== null}<p class="body">{c.body}</p>
+          {:else if opened[c.id] !== undefined}<p class="body">{opened[c.id]}</p>
+            <button type="button" class="textbutton comment-spoiler-hide" on:click={() => closeSpoiler(c)}>스포일러 다시 가리기</button>
+          {:else}<button type="button" class="spoiler-cover" disabled={busy} on:click={() => openSpoiler(c)}><Icon name="lock" size={16} />스포일러가 포함된 {c.parent === null ? "댓글" : "답글"} 보기</button>{/if}
           <div class="comment-actions">
             {#if c.parent === null}<button disabled={busy} on:click={() => compose(c)}>답글</button>{/if}
             {#if c.owned && !$profile?.admin}<button disabled={busy} on:click={() => compose(c,true)}>수정</button>
@@ -93,6 +108,7 @@
       <label>{editing ? "댓글 수정" : target ? target.nickname + "님에게 답글" : "댓글 작성"}
         <textarea bind:this={input} bind:value={draft} disabled={busy} required maxlength="2000" rows="2"></textarea>
       </label>
+      <label class="check"><input type="checkbox" bind:checked={hideDraft} disabled={busy} />{target && !editing ? "답글" : "댓글"}을 스포일러로 숨기기</label>
       <div class="actions">
         {#if target}<button type="button" disabled={busy} on:click={() => compose(null)}>취소</button>{/if}
         <button class="primary" disabled={busy || !draft.trim()}>{editing ? "수정 저장" : target ? "답글 등록" : "댓글 등록"}</button>
