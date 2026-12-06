@@ -25,7 +25,7 @@ test("평점 내림차순, 미평가 제외 순서와 빈 분모", () => {
   assert.equal(percent(2, 3), 67);
 });
 
-import { byScenarioLikes, matchesScenario, timeLabel, distributionUrl } from "../src/lib/scenario-search.ts";
+import { byScenarioLikes, pickRecommended, matchesScenario, timeLabel, distributionUrl } from "../src/lib/scenario-search.ts";
 const scenario = {title:"등대",system_name:"CoC",tags:["RP 중심","은닉 HO"],pl_min:2,players:4,hours:6,hours_max:8};
 const match = (c,groups=[],tags=[],all=false,q="") => matchesScenario(c,q,groups,tags,all);
 test("2–4PL 범위, 인원 복수 선택 및 5PL 경계",()=>{
@@ -82,4 +82,25 @@ test("좋아요순 상위 3개는 동률일 때 등록일, ID 순이다", () => 
     {id: 5},
   ];
   assert.deepEqual([...cards].sort(byScenarioLikes).slice(0, 3).map(c => c.id), [1, 3, 2]);
+});
+
+test("추천 시나리오는 좋아요·별점·리뷰 기준으로 서로 다른 세 개를 고른다", () => {
+  const cards = [
+    {id: 1, scenario_likes: 9, rating: 4.9, review_count: 9},
+    {id: 2, scenario_likes: 1, rating: 4.8, review_count: 3},
+    {id: 5, scenario_likes: 0, rating: 5.0, review_count: 1},
+    {id: 3, scenario_likes: 0, rating: 3.0, review_count: 7},
+    {id: 4, scenario_likes: 2, rating: null, review_count: 0},
+  ];
+  assert.deepEqual(pickRecommended(cards).map(p => [p.card.id, p.reason]), [[1, "likes"], [2, "rating"], [3, "reviews"]]);
+  assert.deepEqual(pickRecommended([cards[3]]).map(p => p.reason), ["likes"]);
+});
+
+test("리뷰 3개 이상인 시나리오가 없으면 별점이 가장 높은 시나리오를 고른다", () => {
+  const cards = [
+    {id: 1, scenario_likes: 5, rating: 3.0, review_count: 2},
+    {id: 2, scenario_likes: 0, rating: 4.0, review_count: 1},
+    {id: 3, scenario_likes: 0, rating: 4.5, review_count: 1},
+  ];
+  assert.equal(pickRecommended(cards).find(p => p.reason === "rating").card.id, 3);
 });
