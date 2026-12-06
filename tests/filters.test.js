@@ -25,7 +25,7 @@ test("평점 내림차순, 미평가 제외 순서와 빈 분모", () => {
   assert.equal(percent(2, 3), 67);
 });
 
-import { byScenarioLikes, pickRecommended, matchesScenario, timeLabel, distributionUrl } from "../src/lib/scenario-search.ts";
+import { byScenarioLikes, pickRecommended, toggleParty, matchesScenario, timeLabel, distributionUrl } from "../src/lib/scenario-search.ts";
 const scenario = {title:"등대",system_name:"CoC",tags:["RP 중심","은닉 HO"],pl_min:2,players:4,hours:6,hours_max:8};
 const match = (c,groups=[],tags=[],all=false,q="") => matchesScenario(c,q,groups,tags,all);
 test("2–4PL 범위, 인원 복수 선택 및 5PL 경계",()=>{
@@ -103,4 +103,21 @@ test("리뷰 3개 이상인 시나리오가 없으면 별점이 가장 높은 �
     {id: 3, scenario_likes: 0, rating: 4.5, review_count: 1},
   ];
   assert.equal(pickRecommended(cards).find(p => p.reason === "rating").card.id, 3);
+});
+
+test("1인·다인 전체는 인원수나 1인 구성과 상관없이 고른다", () => {
+  const one = {...scenario, players: 1, pl_min: 1};
+  assert.ok(match(one, ["one"]));
+  assert.ok(match({...one, one_modes: ["taiman"]}, ["one"]));
+  assert.ok(!match(one, ["multi"]));
+  assert.ok(match(scenario, ["multi"]));
+  assert.ok(match({...scenario, players: 8}, ["multi"]));
+  assert.ok(!match(scenario, ["one"]));
+  assert.ok(match({...scenario, pl_min: 1}, ["one"]) && match({...scenario, pl_min: 1}, ["multi"]));
+});
+test("줄 전체와 세부 인원은 서로를 해제한다", () => {
+  assert.deepEqual(toggleParty(["2", "3", "solo"], "multi"), ["solo", "multi"]);
+  assert.deepEqual(toggleParty(["multi", "taiman"], "4"), ["taiman", "4"]);
+  assert.deepEqual(toggleParty(["one"], "taiman"), ["taiman"]);
+  assert.deepEqual(toggleParty(["multi"], "multi"), []);
 });

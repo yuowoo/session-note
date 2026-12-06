@@ -28,6 +28,10 @@
     links: {name:string;url:string}[] = [],
     players = 4,
     minPlayers = 4,
+    oneOn = false,
+    multiOn = true,
+    multiMin = 4,
+    multiMax = 4,
     voice_min: number | undefined,
     voice_max: number | undefined,
     text_min: number | undefined,
@@ -60,6 +64,14 @@
     } finally { if (request === generation) reading = false; }
   }
   $: currentCard = selectedCard ?? $cards.find(c => c.id === s);
+  // One range is stored (A): with 1인 on the stored minimum is 1, so 다인 always starts at 2PL.
+  $: if (oneOn && multiMin !== 2) multiMin = 2;
+  $: minPlayers = oneOn ? 1 : multiMin;
+  $: players = multiOn ? Math.max(multiMax, multiMin) : 1;
+  $: partySummary = [
+    ...(oneOn ? (modes.length ? parties.filter(([k]) => modes.includes(k)).map(([, l]) => l.split(" ")[0]) : ["1PL"]) : []),
+    ...(multiOn ? [(multiMin === multiMax ? multiMin : multiMin + "~" + multiMax) + "PL"] : []),
+  ].join(" · ");
   function select(c?: Card) {
     selectedCard=c;
     generation++;
@@ -74,8 +86,11 @@
     translation = c?.translation ?? "";
     catchphrase = c?.catchphrase ?? "";
     links = (c?.links ?? []).map(link => ({...link}));
-    players = c?.players ?? 4;
-    minPlayers = c?.pl_min ?? players;
+    const max = c?.players ?? 4, min = c?.pl_min ?? max;
+    oneOn = min === 1;
+    multiOn = max >= 2;
+    multiMin = Math.max(2, min);
+    multiMax = Math.max(2, max);
     voice_min = c?.voice_min ?? undefined;
     voice_max = c?.voice_max ?? undefined;
     text_min = c?.text_min ?? undefined;
@@ -121,6 +136,7 @@
     class="panel stack"
     on:submit|preventDefault={() =>
       run(async () => {
+        if (!oneOn && !multiOn) throw Error("플레이 인원에서 1인 또는 다인 중 하나 이상을 골라 주세요.");
         const saved=await rpc<number>("save_scenario_info", {
           pl_min_in: minPlayers,
           one_modes_in: minPlayers === 1 ? modes : [],
@@ -163,17 +179,30 @@
     <div class="formgrid">
       <label>시스템<input required maxlength="60" bind:value={system} /></label
       ><label>라이터<input maxlength="120" bind:value={writer} /></label
-      ><label>최소 PL 수 (GM 제외)<input type="number" min="1" max="100" required bind:value={minPlayers} /></label>
-      <label>최대 PL 수<input type="number" min={minPlayers} max="100" required bind:value={players} /></label>
-      <label>보이스 세션 예상 시간 · 최소<input type="number" min="0.1" step="any" max="1000" placeholder="미확인" bind:value={voice_min} /></label>
+      >      <label>보이스 세션 예상 시간 · 최소<input type="number" min="0.1" step="any" max="1000" placeholder="미확인" bind:value={voice_min} /></label>
       <label>보이스 세션 예상 시간 · 최대<input type="number" min="{voice_min ?? 0.1}" step="any" max="1000" placeholder="미확인" bind:value={voice_max} /></label>
       <label>텍스트 세션 예상 시간 · 최소<input type="number" min="0.1" step="any" max="1000" placeholder="미확인" bind:value={text_min} /></label>
       <label>텍스트 세션 예상 시간 · 최대<input type="number" min="{text_min ?? 0.1}" step="any" max="1000" placeholder="미확인" bind:value={text_max} /></label>
     </div>
-    {#if minPlayers === 1}<fieldset><legend>1PL 구성</legend>
-      <div class="pills">{#each parties.slice(0,2) as [key,label]}<label class="tagcheck"><input type="checkbox" bind:group={modes} value={key}/>{label}</label>{/each}</div>
-      <small>확인된 구성만 선택하세요. 비워 두면 1PL 유형은 미분류로 저장됩니다.</small>
-    </fieldset>{/if}
+    <fieldset class="party-input"><legend>플레이 인원 <small>GM 제외</small></legend>
+      <div class="party-row">
+        <label class="party-toggle"><input type="checkbox" bind:checked={oneOn} />1인 플레이</label>
+        <div class="pills">{#each parties.slice(0,2) as [key,label]}<label class="tagcheck" class:chosen={oneOn && modes.includes(key)}>
+          <input type="checkbox" bind:group={modes} value={key} disabled={!oneOn}/>{label}</label>{/each}</div>
+      </div>
+      <div class="party-row">
+        <label class="party-toggle"><input type="checkbox" bind:checked={multiOn} />다인 플레이</label>
+        <div class="party-range">
+          <input type="number" aria-label="다인 최소 PL 수" min="2" max="100" required={multiOn} disabled={!multiOn || oneOn} bind:value={multiMin} />
+          <span>~</span>
+          <input type="number" aria-label="다인 최대 PL 수" min={multiMin} max="100" required={multiOn} disabled={!multiOn} bind:value={multiMax} />
+          <span>PL</span>
+        </div>
+      </div>
+      {#if oneOn && multiOn}<small>1인과 다인을 함께 고르면 다인은 2PL부터 가능한 것으로 저장돼요.</small>{/if}
+      {#if oneOn && !modes.length}<small>솔로·타이만 중 확인된 구성만 고르세요. 비워 두면 1인 구성은 미분류로 저장돼요.</small>{/if}
+      <p class="party-summary">{partySummary ? "저장될 인원: " + partySummary : "1인 또는 다인 중 하나 이상을 골라 주세요."}</p>
+    </fieldset>
     <fieldset><legend>시나리오 분류</legend><div class="pills">
       {#each structures as t}<label class="tagcheck"><input type="checkbox" bind:group={selectedTags} value={t}/>{t}</label>{/each}
     </div></fieldset>
