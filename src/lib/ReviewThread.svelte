@@ -96,6 +96,18 @@
     finally { busy = false; }
   }
 </script>
+{#snippet composer()}
+    <form class="comment-form" on:submit|preventDefault={() => mutate()}>
+      <label>{editing ? "댓글 수정" : target ? target.nickname + "님에게 답글" : "댓글 작성"}
+        <textarea bind:this={input} bind:value={draft} disabled={busy} required maxlength="2000" rows="2"></textarea>
+      </label>
+      <label class="check"><input type="checkbox" bind:checked={hideDraft} disabled={busy} />{target && !editing ? "답글" : "댓글"}을 스포일러로 숨기기</label>
+      <div class="actions">
+        {#if target}<button type="button" disabled={busy} on:click={() => compose(null)}>취소</button>{/if}
+        <button class="primary" disabled={busy || !draft.trim()}>{editing ? "수정 저장" : target ? "답글 등록" : "댓글 등록"}</button>
+      </div>
+    </form>
+{/snippet}
 <section class="review-thread" aria-label="댓글 목록">
   {#if loading}<p role="status">댓글을 불러오는 중…</p>
   {:else}
@@ -116,21 +128,13 @@
             <div class="actions"><button type="button" on:click={() => reporting=0}>취소</button><button disabled={busy || !reason.trim()}>신고 접수</button></div>
           </form>{/if}
         {/if}
+        {#if $profile && target?.id === c.id && !editing}<div class="reply-composer"><span class="reply-arrow" aria-hidden="true"></span>{@render composer()}</div>{/if}
         {#if $profile?.admin}<CommentTools bind:this={tools[c.id]} inline={false} cid={c.id} body={c.body} hidden={c.admin_hidden} on:changed={read}/>{/if}
       </article>
     {:else}{#if !error}<p class="muted">아직 댓글이 없어요.</p>{/if}{/each}
   {/if}
   {#if error}<p role="alert">{error} <button on:click={read} disabled={busy}>다시 불러오기</button></p>{/if}
   {#if $profile}
-    <form class="comment-form" on:submit|preventDefault={() => mutate()}>
-      <label>{editing ? "댓글 수정" : target ? target.nickname + "님에게 답글" : "댓글 작성"}
-        <textarea bind:this={input} bind:value={draft} disabled={busy} required maxlength="2000" rows="2"></textarea>
-      </label>
-      <label class="check"><input type="checkbox" bind:checked={hideDraft} disabled={busy} />{target && !editing ? "답글" : "댓글"}을 스포일러로 숨기기</label>
-      <div class="actions">
-        {#if target}<button type="button" disabled={busy} on:click={() => compose(null)}>취소</button>{/if}
-        <button class="primary" disabled={busy || !draft.trim()}>{editing ? "수정 저장" : target ? "답글 등록" : "댓글 등록"}</button>
-      </div>
-    </form>
+    {#if !target || editing}{@render composer()}{/if}
   {:else}<p class="muted" role="status">{loginHint ? "답글을 작성하려면" : "댓글을 작성하려면"} <a href={"#/login?to="+review.sid}>로그인</a>해 주세요.</p>{/if}
 </section>
