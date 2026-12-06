@@ -5,6 +5,7 @@
   import ScenarioIntro from "./ScenarioIntro.svelte";
   import ReviewOptions from "./ReviewOptions.svelte";
   import ReviewActivity from "./ReviewActivity.svelte";
+  import ScenarioLike from "./ScenarioLike.svelte";
   import ScenarioMeta from "./ScenarioMeta.svelte";
   import Cover from "$lib/Cover.svelte";
   import Stars from "$lib/Stars.svelte";
@@ -152,6 +153,7 @@
         <p class="translation">{data.card.translation}</p>{/if}
       </div>
       {#if data.card.catchphrase}<p class="catchphrase">{data.card.catchphrase}</p>{/if}
+      <ScenarioLike {sid}/>
       <ScenarioMeta card={data.card} detailed/>
       <ScenarioTags tags={data.card.tags}/>
     </div>

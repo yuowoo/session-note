@@ -1,3 +1,8 @@
+<script context="module" lang="ts">
+  // Keep browse selections when the hash router remounts the list.
+  const browse = { q: "", sort: "기본순", filters: false, groups: [] as string[], tags: [] as string[], all: false };
+</script>
+
 <script lang="ts">
   import ScenarioMeta from "$lib/ScenarioMeta.svelte";
   import Cover from "$lib/Cover.svelte";
@@ -6,15 +11,15 @@
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
   import { parties, structures, matchesScenario } from "$lib/scenario-search";
-  let groups: string[] = [], tags: string[] = [], all = false;
-  let idx = 0,
-    q = "",
-    sort = "기본순",
-    filters = false;
+  let { q, sort, filters, groups, tags, all } = browse;
+  $: Object.assign(browse, { q, sort, filters, groups, tags, all });
+  let idx = 0;
   $: featured = $cards[idx % ($cards.length || 1)];
   $: rows = $cards.filter(c => matchesScenario(c,q,groups,tags,all))
     .sort((a, b) =>
-      sort === "평점순"
+      sort === "좋아요순"
+        ? (b.scenario_likes ?? 0) - (a.scenario_likes ?? 0) || Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? "") || b.id - a.id
+        : sort === "평점순"
         ? (b.rating ?? -1) - (a.rating ?? -1)
         : sort === "리뷰 많은순"
           ? b.review_count - a.review_count
@@ -95,7 +100,7 @@
     <span aria-live="polite">검색 결과 <b>{rows.length}</b>개</span><select
       aria-label="시나리오 정렬"
       bind:value={sort}
-      >{#each ["기본순", "최신 등록순", "평점순", "리뷰 많은순"] as s}<option
+      >{#each ["기본순", "최신 등록순", "평점순", "좋아요순", "리뷰 많은순"] as s}<option
           >{s}</option
         >{/each}</select
     >

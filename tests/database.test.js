@@ -64,6 +64,43 @@ async function clearGuests() {
   await exec("delete from archive.guest_throttle");
 }
 after(() => db.close());
+test("리뷰 없는 시나리오의 회원별 좋아요, 중복 요청 및 권한", async () => {
+  const state = () => value("select public.scenario_like_state(1)");
+  const like = wanted => value("select public.set_scenario_like(1,$1)", [wanted]);
+  await db.exec("begin");
+  try {
+    await anon();
+    assert.deepEqual(await state(), {count: 0, liked: false});
+    await assert.rejects(like(true), /permission denied/);
+  } finally {
+    await db.exec("rollback");
+  }
+  await db.exec("begin");
+  try {
+    for (const id of [alice, bob]) {
+      await login(id);
+      await value("select public.profile_save('탐사자')");
+    }
+    await login(alice);
+    assert.deepEqual(await like(true), {count: 1, liked: true});
+    assert.deepEqual(await like(true), await state());
+    await login(bob);
+    assert.deepEqual(await like(false), {count: 1, liked: false});
+    assert.deepEqual(await like(true), {count: 2, liked: true});
+    await login(alice);
+    assert.deepEqual(await state(), {count: 2, liked: true});
+    assert.deepEqual(await like(false), {count: 1, liked: false});
+    await anon();
+    const card = (await value("select public.catalog()")).find(c => c.id === 1);
+    assert.deepEqual([card.scenario_likes, card.review_count, card.rating_count, card.rating], [1, 0, 0, null]);
+    assert.deepEqual(await state(), {count: 1, liked: false});
+    await login(bob,"otp");
+    await assert.rejects(like(false), /회원/);
+  } finally {
+    await db.exec("rollback");
+  }
+});
+
 test("카드 평점은 공개 리뷰의 전체 만족도가 있는 인원만 집계한다", async () => {
   await db.exec("begin");
   try {
