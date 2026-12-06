@@ -39,6 +39,7 @@ export interface Keyword {
   icon: string;
   selectable: boolean;
   personal: boolean;
+  kind?: string; // 긍정 · 부정 · 중립
   hits: number;
 }
 export interface Activity {

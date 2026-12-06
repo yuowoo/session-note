@@ -649,8 +649,10 @@ legend {
   gap: .5rem;
   font-size: .875rem;
 }
-.detail-inputs { margin: 1.25rem 0 .8rem; border: 0; padding: 0; min-width: 0; }
-.detail-inputs .formgrid { border-top: 1px solid var(--line); padding-top: .8rem; }
+/* Optional scores sit in an outlined box: the same shape as the overall panel, but quieter. */
+.detail-inputs { margin: .9rem 0 .8rem; border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.15rem .9rem; min-width: 0; }
+.detail-inputs > legend { float: left; width: 100%; padding: 0; margin-bottom: .6rem; }
+.detail-inputs > legend + * { clear: both; }
 .bars {
   display: grid;
   gap: 0.45rem;
@@ -894,21 +896,13 @@ html { scrollbar-gutter: stable; }
 .party-range input { width: 5.5rem; }
 .party-input .tagcheck:has(input:disabled) { opacity: .45; }
 .party-summary { margin: 0; color: var(--accent); font-weight: 700; }
-.party-all {
-  flex: none;
-  min-width: 4.5rem;
-  min-height: 2.25rem;
-  padding: .3rem .9rem;
-  border: 1px solid var(--line);
-  border-radius: .45rem;
-  background: var(--paper);
-  font-weight: 700;
-}
-.party-all[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* Filter buttons share the chip look: pill shape, chip size and weight, the same selected green. */
+.party-all { flex: none; min-width: 4.5rem; border-radius: 30px; font-weight: 600; }
+.party-all[aria-pressed="true"] { background: #34463d; border-color: #34463d; color: #fff; }
 .scenario-filters .filter-legend { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; width: 100%; }
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--paper); }
 .segmented button { min-height: 0; padding: .3rem .8rem; border: 0; border-radius: 999px; background: transparent; font-size: .82rem; color: var(--muted); }
-.segmented button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.segmented button[aria-pressed="true"] { background: #34463d; color: #fff; }
 .segmented.idle { opacity: .55; }
 .scenario-filters fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
 /* A floated legend joins the content flow, so the fieldset's top divider and padding sit above it. */
@@ -923,14 +917,42 @@ html { scrollbar-gutter: stable; }
 .review-selects { display: grid; grid-template-columns: repeat(2,minmax(0,12rem)); gap: .75rem; }
 .review-controls label { display: grid; gap: .25rem; min-width: 0; }
 .review-controls select { width: 100%; min-width: 0; }
+.review-filter-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .review-filter-toggle { justify-self: start; }
 .review-controls .pills button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+#review-keywords .pills button { font-weight: 600; }
+#review-keywords .pills button small { font-weight: 400; color: var(--muted); }
+#review-keywords .pills .chosen small { color: #ffffffb3; }
 
 .overall-score { font-size: 1.45rem; font-weight: 650; }
 .overall-score > small { font-size: .9rem; }
 
 .detailhead > div { min-width: 0; overflow-wrap: anywhere; }
 .detailhead h1 { margin-bottom: .25rem; }
+/* Like and write-review side by side under the scenario info; on narrow screens they split the row. */
+.detail-actions { display: flex; align-items: flex-start; gap: .6rem; margin-top: 1.1rem; }
+.write-review { min-height: 44px; border-radius: 999px; padding-inline: 1.1rem; }
+.scenario-like { display: grid; gap: .35rem; word-break: keep-all; }
+@media (max-width: 680px) {
+  .detail-actions > * { flex: 1; }
+  .detail-actions .like-heart { width: 100%; }
+}
+.like-heart {
+  gap: .4rem;
+  min-height: 44px;
+  padding: .45rem .95rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: color .15s, background .15s, border-color .15s;
+}
+.like-heart:hover:not(:disabled) { color: var(--accent); border-color: #e3c3b6; }
+.like-heart.hearted { color: var(--accent); background: #faf0e9; border-color: #e3c3b6; }
+.like-heart.hearted svg { fill: currentColor; }
+.like-heart.pop svg { animation: heart-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes heart-pop { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .like-heart.pop svg { animation: none; } }
 .detailhead .translation { font-size: 1.1rem; margin: 0; }
 .detailhead .scenario-meta { margin-top: .65rem; }
 .detailhead .catchphrase { font-size: 1.1rem; font-weight: 600; color: var(--ink); margin: .9rem 0; }
@@ -1001,4 +1023,29 @@ html { scrollbar-gutter: stable; }
 .rich-input .spoiler-content { padding: .45rem .7rem; white-space: pre-wrap; }
 .rich-input .spoiler-content > * { margin: 0 0 .5em; }
 .rich-input .spoiler-content > :last-child { margin-bottom: 0; }
-.rich-toolbar .tool-spoiler { margin-left: auto; }
+/* The spoiler tool stands apart from the formatting buttons: its own label and the accent outline. */
+.rich-toolbar .tool-spoiler { margin-left: auto; padding-inline: .75rem; border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.rich-toolbar .tool-spoiler:hover:not(:disabled) { background: #faf0e9; }
+.rich-input .spoiler-block { border-left: 3px solid var(--accent); }
+
+/* Review form: every section title reads at one size. */
+.review-form > fieldset > legend, .review-form .rich-label, .review-form .detail-inputs > legend { font-size: 1rem; font-weight: 700; }
+.keyword-input { display: grid; gap: .5rem; min-width: 0; border: 0; padding: 0; margin: 0; }
+.keyword-row { display: flex; align-items: flex-start; gap: .75rem; }
+.keyword-row + .keyword-row { padding-top: .5rem; border-top: 1px dashed var(--line); }
+.keyword-row .pills { flex: 1; min-width: 0; }
+.keyword-kind { flex: none; width: 4.5rem; padding-top: .6rem; color: var(--muted); font-size: .85rem; font-weight: 700; }
+.keyword-add-open { border-style: dashed; border-radius: 30px; color: var(--accent); font-weight: 600; }
+.keyword-add { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.keyword-add input { width: 12rem; padding: .5rem .7rem; border-radius: 30px; }
+.keyword-add .keyword-icon { width: 3.2rem; text-align: center; }
+.keyword-add .primary { border-radius: 30px; }
+@media (max-width: 680px) { .keyword-row { flex-direction: column; gap: .35rem; } .keyword-kind { padding-top: 0; } }
+
+/* Review card: rated sub-scores only, compact; reactions stay small beside the text. */
+.review-subscores:empty { display: none; }
+.reaction { min-height: 36px; padding: .3rem .75rem; border-radius: 999px; font-size: .85rem; color: var(--muted); }
+
+/* Community guideline above the review body: visible but quiet. */
+.review-guide { list-style: none; display: grid; gap: .3rem; margin: .1rem 0 .5rem; padding: .55rem .8rem; border-left: 3px solid var(--accent); background: #f6efe6; border-radius: 0 8px 8px 0; color: var(--muted); font-size: .85rem; line-height: 1.55; word-break: keep-all; }
+.review-guide b { color: var(--ink); font-weight: 700; }

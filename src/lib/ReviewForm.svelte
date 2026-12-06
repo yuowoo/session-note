@@ -31,6 +31,30 @@
     tags: number[] = [...(review?.tags ?? [])],
     busy = false,
     error = "";
+  // Base keywords by their stored kind; the author's own keywords sit in a row of their own.
+  const kindRows = [["긍정", "좋았던 점"], ["부정", "아쉬운 점"], ["중립", "그 밖에"]] as const;
+  $: options = data.keywords.filter(k => k.selectable || review?.tags.includes(k.id) || tags.includes(k.id));
+  $: baseOptions = options.filter(k => !k.personal);
+  $: mine = options.filter(k => k.personal);
+  let adding = false, newLabel = "", newIcon = "", addError = "", addBusy = false;
+  const sameLabel = (a: string, b: string) => a.replace(/\s/g, "").toLowerCase() === b.replace(/\s/g, "").toLowerCase();
+  const focusOnMount = (node: HTMLElement) => node.focus();
+  function closeAdd() { adding = false; newLabel = ""; newIcon = ""; addError = ""; }
+  // An existing keyword with the same name (spaces ignored) is picked instead of making a duplicate.
+  async function addKeyword() {
+    const label = newLabel.trim();
+    if (!label || addBusy) return;
+    const existing = data.keywords.find(k => k.selectable && sameLabel(k.label, label));
+    if (existing) { if (!tags.includes(existing.id)) tags = [...tags, existing.id]; closeAdd(); return; }
+    addBusy = true; addError = "";
+    try {
+      const id = await rpc<number>("save_tag", { shared: false, k: null, label_in: label, icon_in: newIcon.trim() || "🏷️" });
+      data = await detail(data.card.id);
+      tags = [...tags, id];
+      closeAdd();
+    } catch (e) { addError = friendly(e); }
+    finally { addBusy = false; }
+  }
   function guestBlock() {
     if (trap) return "저장하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.";
     const wait = minWriteMs - (Date.now() - openedAt);
@@ -77,7 +101,7 @@
   }
 </script>
 
-<form class="panel stack" on:submit|preventDefault={submit}>
+<form class="panel stack review-form" on:submit|preventDefault={submit}>
   <h2>{review ? "리뷰 수정" : "리뷰 작성"}</h2>
   {#if $demo}<p class="notice">공개 견본에서는 작성 양식을 살펴볼 수 있어요.</p>
   {:else if asGuest && review}<p class="notice">비회원 리뷰를 수정하고 있어요.</p>
@@ -85,21 +109,18 @@
       비회원으로 작성해요. 닉네임과 비밀번호로 나중에 수정·삭제할 수 있어요. 회원으로 쓰려면
       <a href={"#/login?to=" + data.card.id}>로그인</a>해 주세요.
     </p>{/if}
+  <!-- Two rows: who wrote it (nickname, guest password) and how they played (role, handout). -->
   <div class="formgrid">
-    <label>닉네임<input required maxlength="30" bind:value={nick} /></label
-    ><label
-      >플레이 역할<select bind:value={role}
-        ><option value="PL">PL · 플레이어</option><option value="KP"
-          >GM · 진행자</option
-        ></select
-      ></label
-    >
+    <label>닉네임<input required maxlength="30" bind:value={nick} /></label>
+    {#if asGuest && !review}<label>비밀번호 · 수정·삭제용, 4자 이상<input type="password" required minlength="4" autocomplete="new-password" bind:value={password} /></label>{/if}
   </div>
-  {#if asGuest && !review}<label>비밀번호 · 수정·삭제용, 4자 이상<input type="password" required minlength="4" autocomplete="new-password" bind:value={password} /></label>{/if}
   {#if asGuest}<div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
       <label>웹사이트<input name="website" tabindex="-1" autocomplete="off" bind:value={trap} /></label>
     </div>{/if}
-  {#if allowHo}<label>{role==="KP"?"GMPC 참여 HO":"참여 HO"}<select bind:value={handout}><option value={null}>선택하지 않음</option>{#each Array.from({length:data.card.players},(_,i)=>i+1) as n}<option value={n}>{reviewRole(role,n)}</option>{/each}</select></label>{/if}
+  <div class="formgrid">
+    <label>플레이 역할<select bind:value={role}><option value="PL">PL · 플레이어</option><option value="KP">GM · 진행자</option></select></label>
+    {#if allowHo}<label>{role==="KP"?"GMPC 참여 HO":"참여 HO"}<select bind:value={handout}><option value={null}>선택하지 않음</option>{#each Array.from({length:data.card.players},(_,i)=>i+1) as n}<option value={n}>{reviewRole(role,n)}</option>{/each}</select></label>{/if}
+  </div>
   <RatingInput name="overall" title="전체 만족도 · 필수" description="이번 플레이에 전반적으로 얼마나 만족했나요?" required bind:value={overall} />
   <fieldset class="detail-inputs">
     <legend>세부 평가 · 선택</legend>
@@ -116,34 +137,55 @@
   </fieldset>
   <div class="rich-field">
     <span class="rich-label">{hidden ? "후기 제목과 본문" : "후기 제목과 공개 후기"}</span>
+    <ul class="review-guide">
+      <li><b>스포일러 주의</b> · 공개 개요 이외의 내용은 스포일러에 해당해요. 공개 리뷰에 스포일러가 포함되지 않도록 조심해 주세요. 스포일러성 내용은 스포일러 블록이나 아래 숨기기를 써 주세요.</li>
+      <li><b>건전한 토론</b> · 아쉬운 점은 이유와 함께 이야기해 주세요. 시나리오와 라이터, 함께 플레이한 사람을 비방하거나 비난하는 글은 삼가 주세요.</li>
+    </ul>
     <RichEditor mode="review" label={(hidden ? "후기 제목과 본문" : "후기 제목과 공개 후기") + ". 첫 줄이 제목이에요."}
       bind:title={heading} bind:body={content} bind:sections />
-    <small class="rich-count" aria-live="polite">첫 줄이 제목이에요.
+    <small class="rich-count" aria-live="polite">첫 줄이 제목이에요 ·
       <span class:over={charCount(heading) > TITLE_MAX}>제목 {count(charCount(heading))}/{TITLE_MAX}</span> ·
       <span class:over={charCount(content) > BODY_MAX}>본문 {count(charCount(content))}/{count(BODY_MAX)}</span>
-      · 굵게·목록 같은 서식 기호도 글자 수에 포함돼요.
-      {#if sections.length}<br /><span class:over={sections.length > SECTION_MAX}>스포일러 블록 {sections.length}/{SECTION_MAX}</span>
+      {#if sections.length} · <span class:over={sections.length > SECTION_MAX}>스포일러 블록 {sections.length}/{SECTION_MAX}</span>
         {#each sections as section, i}{#if charCount(section.body) > BODY_MAX} · <span class="over">스포일러 {i + 1} 내용 {count(charCount(section.body))}/{count(BODY_MAX)}</span>{/if}{/each}{/if}</small>
-    <small class="muted">툴바의 ‘스포일러’로 본문 중간에 접히는 스포일러 블록을 넣을 수 있어요. 블록 내용은 독자가 펼칠 때만 불러와요.</small>
   </div>
   <label class="check"
-    ><input type="checkbox" bind:checked={hidden} />제목과 후기 본문도 스포일러로 숨기기</label
+    ><input type="checkbox" bind:checked={hidden} />후기 전체(제목과 본문)를 스포일러로 숨기기</label
   >
-  <fieldset>
-    <legend>리뷰 키워드 · 복수 선택</legend
-    >
-    <div class="pills">
-      {#each data.keywords.filter(k => k.selectable || review?.tags.includes(k.id)) as k}
-        <label class:chosen={tags.includes(k.id)} class="tagcheck">
-          <input type="checkbox" bind:group={tags} value={k.id} />
-          {k.icon} {k.label}{k.personal ? " · 개인" : ""}{k.selectable ? "" : " · 삭제됨"}
-        </label>
-      {/each}
-    </div>
-    {#if $profile}<a href="#/me" target="_blank" rel="noreferrer">내 태그 관리 (새 창)</a>
-      <button type="button" on:click={async () => {
-        try { data = await detail(data.card.id); } catch (e) { error = friendly(e); }
-      }}>태그 새로고침</button>{/if}
+  <fieldset class="keyword-input">
+    <legend>리뷰 키워드 · 복수 선택</legend>
+    {#each kindRows as [kind, rowLabel] (kind)}
+      {@const items = baseOptions.filter(k => (k.kind ?? "중립") === kind)}
+      {#if items.length}<div class="keyword-row">
+        <span class="keyword-kind">{rowLabel}</span>
+        <div class="pills">{#each items as k (k.id)}
+          <label class:chosen={tags.includes(k.id)} class="tagcheck">
+            <input type="checkbox" bind:group={tags} value={k.id} />{k.icon} {k.label}{k.selectable ? "" : " · 삭제됨"}
+          </label>{/each}</div>
+      </div>{/if}
+    {/each}
+    {#if ($profile && !$demo) || mine.length}<div class="keyword-row">
+      <span class="keyword-kind">내 키워드</span>
+      <div class="pills">
+        {#each mine as k (k.id)}<label class:chosen={tags.includes(k.id)} class="tagcheck">
+          <input type="checkbox" bind:group={tags} value={k.id} />{k.icon} {k.label}{k.selectable ? "" : " · 삭제됨"}
+        </label>{/each}
+        {#if $profile && !$demo}
+          {#if adding}<span class="keyword-add">
+              <input class="keyword-icon" aria-label="키워드 아이콘 (선택)" maxlength="12" placeholder="🏷️" bind:value={newIcon} />
+              <input aria-label="새 키워드" maxlength="20" placeholder="예: BGM이 좋아요" bind:value={newLabel} use:focusOnMount
+                on:keydown={e => { if (e.key === "Enter") { e.preventDefault(); addKeyword(); } else if (e.key === "Escape") closeAdd(); }} />
+              <button type="button" class="primary" disabled={addBusy || !newLabel.trim()} on:click={addKeyword}>추가</button>
+              <button type="button" class="textbutton" on:click={closeAdd}>취소</button>
+            </span>
+          {:else}<button type="button" class="keyword-add-open" on:click={() => (adding = true)}>+ 추가</button>{/if}
+        {/if}
+      </div>
+    </div>{/if}
+    {#if addError}<p role="alert">{addError}</p>{/if}
+    <small class="muted">{$profile
+      ? "내 키워드는 나만 고를 수 있고, 리뷰에는 누구나 볼 수 있게 붙어요. 줄거리나 반전은 적지 마세요. 이름 수정·삭제는 마이페이지에서 해요."
+      : "로그인하면 나만의 키워드를 추가할 수 있어요."}</small>
   </fieldset>
   {#if error}<p role="alert">{error}</p>{/if}
   <div class="actions">
