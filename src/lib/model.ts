@@ -56,6 +56,10 @@ export interface ReviewComment {
   created_at: string;
   body: string | null;
   owned: boolean;
+  /** Removed by its author or an admin. Older servers leave this out; then a null body means deleted. */
+  deleted?: boolean;
+  /** Marked as a spoiler: other readers get a null body until they open it. */
+  spoiler?: boolean;
 }
 export interface Review extends Partial<Activity> {
   admin_edited?: boolean;

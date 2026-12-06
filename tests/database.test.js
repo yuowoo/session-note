@@ -281,6 +281,27 @@ test("마이페이지 내 활동: 내 댓글·답글과 커뮤니티 글만, 숨
     await fails("select public.my_activity()", [], /permission denied/);
   } finally { await db.exec("rollback"); }
 });
+test("스포일러 댓글: 작성자·관리자만 본문을 받고 다른 사람은 열어야 보임", async () => {
+  await db.exec("reset role; begin");
+  try {
+    await login(alice);
+    const r = await value("select public.save_titled_review(1,null,'','PL','댓글 스포 확인','본문',false,'{\"overall\":4}','{}',null,'{}','{}')");
+    const c = await value("select public.save_review_comment($1,null,null,'범인은 집사',true)", [r]);
+    await value("select public.save_review_comment($1,null,$2,'일반 답글')", [r, c]);
+    let mine = (await value("select public.review_thread($1)", [r])).find(x => x.id === c);
+    assert.deepEqual([mine.body, mine.spoiler, mine.deleted], ["범인은 집사", true, false]);
+    await login(bob);
+    const thread = await value("select public.review_thread($1)", [r]);
+    const other = thread.find(x => x.id === c);
+    assert.deepEqual([other.body, other.spoiler, other.deleted, other.nickname !== null], [null, true, false, true]);
+    assert.equal(thread.find(x => x.parent === c).body, "일반 답글");
+    assert.equal(await value("select public.open_review_comment($1)", [c]), "범인은 집사");
+    await login(alice);
+    await value("select public.save_review_comment($1,$2,null,'범인은 집사',false)", [r, c]);
+    await login(bob);
+    assert.equal((await value("select public.review_thread($1)", [r])).find(x => x.id === c).body, "범인은 집사");
+  } finally { await db.exec("rollback"); }
+});
 test("비회원 닉네임은 회원 닉네임과 공백·대소문자 무시로 겹칠 수 없음", async () => {
   await clearGuests();
   await login(carol);
