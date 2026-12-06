@@ -933,3 +933,28 @@ test("재미로 이름을 바꿔도 기존 리뷰 수정값과 시나리오 통�
     await db.exec("rollback; reset role");
   }
 });
+
+test("관리자 메뉴 생성·이동 및 사용 건수 확인 후 기본 태그 전체 해제", async () => {
+  const editor = () => value("select public.shared_tag_editor()");
+  const save = (k, menu, create) => value("select public.save_shared_tag($1,'분류 이동 테스트','🎲',$2,$3)", [k, menu, create]);
+  const remove = (k, uses) => value("select public.remove_shared_tag($1,$2)", [k, uses]);
+  await login(alice);
+  const k = await save(null, "플레이 분위기", true);
+  const r = await value("select public.save_titled_review(2,null,'탐사자','PL','메뉴 검사','기록',false,'{\"overall\":4}', $1,null,'{}','{}')", [[1,k]]);
+  await save(k, "긍정", false);
+  const data = await editor();
+  assert.ok(data.menus.includes("플레이 분위기"));
+  assert.equal(data.tags.find(t => t.id === k).uses, 1);
+  assert.equal((await value("select public.scenario_detail(2)")).keywords.find(t => t.id === k).kind, "긍정");
+  await login(bob);
+  await assert.rejects(editor(), /관리자/);
+  await assert.rejects(save(k, "중립", false), /관리자/);
+  await assert.rejects(remove(k, 1), /관리자/);
+  await login(alice);
+  await assert.rejects(remove(k, 0), /리뷰 수/);
+  await remove(k, 1);
+  const row = (await value("select public.review_feed(2,false)")).find(row => row.id === r);
+  assert.deepEqual(row.tags,[1]);
+  assert.equal(row.title,"메뉴 검사");
+  assert.equal((await value("select public.scenario_detail(2)")).keywords.some(t => t.id === k),false);
+});

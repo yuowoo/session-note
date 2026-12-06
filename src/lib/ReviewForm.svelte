@@ -32,9 +32,10 @@
     busy = false,
     error = "";
   // Base keywords by their stored kind; the author's own keywords sit in a row of their own.
-  const kindRows = [["긍정", "좋았던 점"], ["부정", "아쉬운 점"], ["중립", "그 밖에"]] as const;
+  import { menuLabel, orderedMenus } from "./tag-menus";
   $: options = data.keywords.filter(k => k.selectable || review?.tags.includes(k.id) || tags.includes(k.id));
   $: baseOptions = options.filter(k => !k.personal);
+  $: kindRows = orderedMenus(baseOptions.map(k => k.kind ?? "중립"));
   $: mine = options.filter(k => k.personal);
   let adding = false, newLabel = "", newIcon = "", addError = "", addBusy = false;
   const sameLabel = (a: string, b: string) => a.replace(/\s/g, "").toLowerCase() === b.replace(/\s/g, "").toLowerCase();
@@ -154,10 +155,10 @@
   >
   <fieldset class="keyword-input">
     <legend>리뷰 키워드 · 복수 선택</legend>
-    {#each kindRows as [kind, rowLabel] (kind)}
+    {#each kindRows as kind (kind)}
       {@const items = baseOptions.filter(k => (k.kind ?? "중립") === kind)}
       {#if items.length}<div class="keyword-row">
-        <span class="keyword-kind">{rowLabel}</span>
+        <span class="keyword-kind">{menuLabel(kind)}</span>
         <div class="pills">{#each items as k (k.id)}
           <label class:chosen={tags.includes(k.id)} class="tagcheck">
             <input type="checkbox" bind:group={tags} value={k.id} />{k.icon} {k.label}{k.selectable ? "" : " · 삭제됨"}
