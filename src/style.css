@@ -1253,3 +1253,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .criterion + .criterion { border-top: 1px dashed var(--line); }
 .criterion .criterion-desc { margin-top: -.15rem; }
 .review-ratings .overall-score:has(+ .review-subscores:empty:last-child) { padding-bottom: 0; border-bottom: 0; }
+
+/* "모든 키워드 보기" sits at the bottom of the keyword panel, level with the ratings panel beside it. */
+.keyword-panel { display: flex; flex-direction: column; }
+.keyword-panel > .textbutton { margin-top: auto; align-self: flex-start; padding-top: .75rem; }

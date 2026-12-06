@@ -220,7 +220,7 @@
             >{#if k.description}<small class="criterion-desc">{k.description}</small>{/if}
           </div>{/each}
       </section>
-      <section class="panel">
+      <section class="panel keyword-panel">
         <div class="kicker">KEYWORDS</div>
         <h2>키워드로 보는 후기</h2>
         {#if keywords.length}<small>전체 리뷰 중 해당 키워드를 선택한 비율 · 복수 선택</small>
