@@ -54,8 +54,6 @@
     expanded: Record<number, { title: string; body: string;section_titles?:(string|null)[] }> = {},
     busy = false,
     suggestion = "",
-    reportId = 0,
-    reason = "",
     guestAsk: { id: number; action: "edit" | "remove" } | null = null,
     guestPw = "",
     guestError = "",
@@ -300,10 +298,11 @@
                 await Promise.all([load(), refreshCards()]);
               });
             }} />
-          {:else if r.guest}<ReviewOptions {busy} guest
+          {:else if r.guest || $profile}<ReviewOptions {busy} guest={r.guest}
+            reportReviewId={$profile ? r.id : null}
+            on:reported={() => notice = "신고가 접수됐어요."}
             on:edit={() => askGuest(r.id, "edit")}
             on:remove={() => askGuest(r.id, "remove")} />{/if}
-          {#if $profile && !r.owned}<button class="review-report" on:click={() => reportId = r.id}>신고</button>{/if}
         </div>
         {#if guestAsk?.id === r.id}<form class="stack" on:submit|preventDefault={() => submitGuest(r)}>
             <label>{guestAsk.action === "edit" ? "수정하려면" : "삭제하려면"} 작성할 때 정한 비밀번호를 입력해 주세요<input
@@ -353,27 +352,6 @@
               >{data.keywords.find((t) => t.id === k)?.icon} {data.keywords.find((t) => t.id === k)?.label}</small
             >{/each}
         </div>{/if}
-        {#if reportId === r.id}<form
-            on:submit|preventDefault={() =>
-              run(async () => {
-                await rpc("report_item", {
-                  r: r.id,
-                  m: null,
-                  reason_in: reason,
-                });
-                reportId = 0;
-                reason = "";
-                notice = "신고가 접수됐어요.";
-              })}
-          >
-            <label
-              >신고 사유<input
-                required
-                maxlength="500"
-                bind:value={reason}
-              /></label
-            ><button disabled={busy}>신고 접수</button>
-          </form>{/if}
         <ReviewActivity review={r} locked={r.spoiler && !expanded[r.id]}
           on:change={e => rows = rows.map(item => item.id === r.id ? {...item,...e.detail} : item)} />
       </article>{:else}<div class="empty">

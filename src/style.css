@@ -848,7 +848,7 @@ html { scrollbar-gutter: stable; }
 .review-byline .meta { margin: 0; min-width: 0; gap: .25rem .6rem; overflow-wrap: anywhere; }
 .review-byline time { font-size: .8rem; }
 .review-options { position: relative; flex: none; }
-.review-more, .review-report { border: 0; background: none; padding: 0 .5rem; min-height: 1.75rem; color: var(--muted); }
+.review-more { border: 0; background: none; padding: 0 .5rem; min-height: 1.75rem; color: var(--muted); }
 .review-more { font-size: 1.25rem; line-height: 1; font-weight: 700; letter-spacing: .06em; }
 .review-more[aria-expanded="true"] { background: #eeeae2; }
 .review-options-list { position: absolute; z-index: 2; top: 100%; right: 0; min-width: 6rem; display: grid;

@@ -958,3 +958,13 @@ test("관리자 메뉴 생성·이동 및 사용 건수 확인 후 기본 태그
   assert.equal(row.title,"메뉴 검사");
   assert.equal((await value("select public.scenario_detail(2)")).keywords.some(t => t.id === k),false);
 });
+
+test("회원은 자기 리뷰를 신고할 수 없고 다른 회원은 신고할 수 있다", async () => {
+  await db.exec("reset role");
+  const id = await value("insert into archive.reviews(sid,owner,guest,spoiler,nickname,role,title,body,overall) values(2,$1,false,false,'탐사자','PL','제목','본문',4) returning id", [alice]);
+  await login(alice);
+  const report = () => value("select public.report_item($1,null,'신고 기능 확인')", [id]);
+  await assert.rejects(report(), /본인이 작성/);
+  await login(bob);
+  await report();
+});
