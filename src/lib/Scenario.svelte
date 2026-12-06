@@ -79,7 +79,8 @@
     const raw = sessionStorage.getItem(openReviewKey);
     if (!raw) return;
     sessionStorage.removeItem(openReviewKey);
-    const ask = JSON.parse(raw) as { sid: number; id: number; edit: boolean };
+    const ask = JSON.parse(raw) as { sid: number; id: number; edit: boolean; room?: boolean };
+    if (ask.sid === sid && ask.room) { tab = "완주자 커뮤니티"; return; }
     const r = rows.find(x => x.id === ask.id);
     if (ask.sid !== sid || !r) return;
     tab = "공개 리뷰";
