@@ -11,6 +11,29 @@ export function byScenarioLikes(a: Card, b: Card) {
     || b.id - a.id;
 }
 
+const byRating = (a: Card, b: Card) =>
+  (b.rating ?? -1) - (a.rating ?? -1) || b.review_count - a.review_count || b.id - a.id;
+const byReviews = (a: Card, b: Card) =>
+  b.review_count - a.review_count || (b.rating ?? -1) - (a.rating ?? -1) || b.id - a.id;
+
+export type Recommendation = { card: Card; reason: "likes" | "rating" | "reviews" };
+
+/** Three different scenarios: the most liked, then the best rated (3+ reviews when possible), then the most reviewed of the rest. */
+export function pickRecommended(cards: Card[]): Recommendation[] {
+  const picks: Recommendation[] = [];
+  const take = (reason: Recommendation["reason"], sorter: (a: Card, b: Card) => number, ok: (c: Card) => boolean) => {
+    const card = cards.filter(c => ok(c) && !picks.some(p => p.card.id === c.id)).sort(sorter)[0];
+    if (card) picks.push({ card, reason });
+  };
+  take("likes", byScenarioLikes, () => true);
+  // A rating needs at least three reviews to count, unless no scenario has that many yet.
+  const rated = (c: Card) => c.rating != null && !picks.some(p => p.card.id === c.id);
+  const minReviews = cards.some(c => rated(c) && c.review_count >= 3) ? 3 : 0;
+  take("rating", byRating, c => c.rating != null && c.review_count >= minReviews);
+  take("reviews", byReviews, c => c.review_count > 0);
+  return picks;
+}
+
 export function matchesScenario(c: Card, query: string, groups: string[], tags: string[], all: boolean) {
   const min = c.pl_min ?? c.players;
   const groupMatch = groups.some(g => {

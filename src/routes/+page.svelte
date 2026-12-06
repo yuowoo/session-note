@@ -10,12 +10,46 @@
   import ScenarioTags from "$lib/ScenarioTags.svelte";
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
-  import { parties, structures, matchesScenario, byScenarioLikes } from "$lib/scenario-search";
+  import { parties, structures, matchesScenario, byScenarioLikes, pickRecommended } from "$lib/scenario-search";
   let { q, sort, filters, groups, tags, all } = browse;
   $: Object.assign(browse, { q, sort, filters, groups, tags, all });
   let idx = 0;
-  $: selection = [...$cards].sort(byScenarioLikes).slice(0, 3);
+  let leaving: number | null = null;
+  let leaveTimer: ReturnType<typeof setTimeout>;
+  // The front card swings out and tucks in at its new depth; the rest slide forward.
+  function go(i: number) {
+    const target = (i + selection.length) % selection.length;
+    if (target === idx) return;
+    leaving = selection[idx]?.card.id ?? null;
+    idx = target;
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => (leaving = null), 700);
+  }
+  // Horizontal touch swipes flip the deck; vertical drags keep scrolling the page.
+  let swipeStart: { x: number; y: number } | null = null;
+  let swiped = false;
+  function swipeDown(e: PointerEvent) {
+    swiped = false;
+    swipeStart = e.pointerType === "mouse" ? null : { x: e.clientX, y: e.clientY };
+  }
+  function swipeUp(e: PointerEvent) {
+    if (!swipeStart) return;
+    const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swiped = true;
+    go(idx + (dx < 0 ? 1 : -1));
+  }
+  function swallowSwipeClick(e: MouseEvent) {
+    if (swiped) { e.preventDefault(); e.stopPropagation(); swiped = false; }
+  }
+  $: selection = pickRecommended($cards);
   $: featured = selection[idx] ?? selection[0];
+  const reasons = {
+    likes: { icon: "heart", label: "좋아요가 많아요" },
+    rating: { icon: "star", label: "별점이 높아요" },
+    reviews: { icon: "comment", label: "리뷰가 많아요" },
+  } as const;
   $: rows = $cards.filter(c => matchesScenario(c,q,groups,tags,all))
     .sort((a, b) =>
       sort === "좋아요순"
@@ -35,32 +69,55 @@
 </script>
 
 {#if featured}
-  <section class="hero" aria-label="아카이브 셀렉션">
-    <div class="hero-copy">
-      {#each selection as card (card.id)}
-        {@const description = card.catchphrase?.trim() || card.intro?.trim()}
-        <div class="hero-panel" class:inactive={featured.id !== card.id} inert={featured.id !== card.id}>
-          <div class="kicker"><Icon name="spark" size={15} /> 아카이브 셀렉션 <small>좋아요 TOP 3</small></div>
-          <h1>{card.title}</h1>
-          {#if card.translation?.trim()}<div class="hero-translation">{card.translation}</div>{/if}
-          {#if description}<p class="hero-intro">{description}</p>{/if}
-          <div class="hero-actions">
-            <a class="button primary" href={"#/scenario/" + card.id}><Icon name="book" size={17} />시나리오 살펴보기</a>
-            <span class="hero-likes" aria-label={"좋아요 " + (card.scenario_likes ?? 0) + "개"}><Icon name="heart" size={16}/>{card.scenario_likes ?? 0}</span>
-          </div>
-        </div>
-      {/each}
+  <div class="sectionhead hero-head">
+    <div>
+      <div class="kicker">ARCHIVE SELECTION</div>
+      <h2>추천 시나리오</h2>
     </div>
-    <div class="hero-art"><Cover card={featured} alt={featured.title + " 대표 이미지"} /></div>
     {#if selection.length > 1}
-      <div class="hero-ranks" role="group" aria-label="순위별 시나리오 선택">
-        {#each selection as card, i (card.id)}
-          <button type="button" aria-pressed={featured.id === card.id} on:click={() => (idx = i)}>
-            <span>{i + 1}위</span><span class="rank-title">{card.translation?.trim() || card.title}</span>
-          </button>
+      <div class="hero-dots" role="group" aria-label="추천 시나리오 선택">
+        {#each selection as { card, reason }, i (card.id)}
+          <button type="button" aria-label={reasons[reason].label + ": " + card.title} aria-pressed={idx === i} on:click={() => go(i)}></button>
         {/each}
       </div>
     {/if}
+  </div>
+  <!-- The capture click only swallows the tap that ends a swipe. -->
+  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+  <section class="hero-deck" aria-label="추천 시나리오" style:--n={selection.length}
+    on:pointerdown={swipeDown} on:pointerup={swipeUp} on:pointercancel={() => (swipeStart = null)} on:click|capture={swallowSwipeClick}>
+    {#each selection as { card, reason }, i (card.id)}
+      {@const depth = (i - idx + selection.length) % selection.length}
+      {@const description = card.catchphrase?.trim() || card.intro?.trim()}
+      <!-- Back cards are inert inside; a click on their visible edge brings them forward. Keyboard users have the dots and arrow. -->
+      <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+      <article class="hero" class:back={depth !== 0} class:leaving={leaving === card.id} style:--depth={depth} aria-hidden={depth !== 0} on:click={() => depth && go(i)}>
+        <div class="hero-copy" inert={depth !== 0}>
+          <div class="hero-panel">
+            <div class="kicker hero-rank"><Icon name={reasons[reason].icon} size={15} /> {reasons[reason].label}</div>
+            <h1>{card.title}</h1>
+            {#if card.translation?.trim()}<div class="hero-translation">{card.translation}</div>{/if}
+            {#if description}<p class="hero-intro">{description}</p>{/if}
+          </div>
+          <div class="hero-actions">
+            <span class="hero-stats">
+              <span aria-label={"좋아요 " + (card.scenario_likes ?? 0) + "개"}><Icon name="heart" size={16}/>{card.scenario_likes ?? 0}</span>
+              <span aria-label={"리뷰 " + card.review_count + "개"}><Icon name="comment" size={16}/>{card.review_count}</span>
+              <span aria-label={card.rating == null ? "별점 없음" : "별점 " + card.rating.toFixed(1) + "점"}><Icon name="star" size={15}/>{card.rating == null ? "–" : card.rating.toFixed(1)}</span>
+            </span>
+            <a class="button primary" href={"#/scenario/" + card.id}><Icon name="book" size={17} />시나리오 살펴보기</a>
+          </div>
+        </div>
+        <div class="hero-art" inert={depth !== 0}>
+          <Cover card={card} alt={depth === 0 ? card.title + " 대표 이미지" : ""} />
+          {#if selection.length > 1}
+            <button type="button" class="hero-next" aria-label={"다음 시나리오: " + selection[(i + 1) % selection.length].card.title} on:click|stopPropagation={() => go(i + 1)}>
+              <Icon name="chevron" size={20} />
+            </button>
+          {/if}
+        </div>
+      </article>
+    {/each}
   </section>
 {/if}
 <section>
