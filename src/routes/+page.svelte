@@ -10,6 +10,7 @@
   import ScenarioTags from "$lib/ScenarioTags.svelte";
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
+  import { fitText } from "$lib/fit-text";
   import { parties, structures, matchesScenario, byScenarioLikes, pickRecommended } from "$lib/scenario-search";
   let { q, sort, filters, groups, tags, all } = browse;
   $: Object.assign(browse, { q, sort, filters, groups, tags, all });
@@ -95,7 +96,7 @@
         <div class="hero-copy" inert={depth !== 0}>
           <div class="hero-panel">
             <div class="kicker hero-rank"><Icon name={reasons[reason].icon} size={15} /> {reasons[reason].label}</div>
-            <h1>{card.title}</h1>
+            <h1 use:fitText={{ text: card.title, min: 18 }}>{card.title}</h1>
             {#if card.translation?.trim()}<div class="hero-translation">{card.translation}</div>{/if}
             {#if description}<p class="hero-intro">{description}</p>{/if}
           </div>
