@@ -5,6 +5,9 @@
 
   import ScenarioIntro from "./ScenarioIntro.svelte";
   import ReviewOptions from "./ReviewOptions.svelte";
+  import ContentDetail from "./ContentDetail.svelte";
+  // Admin moderation opened from a review's "···" menu, shown in place under that review.
+  let adminAct: { id: number; action: "edit" | "hide" | "purge" } | null = null;
   import ReviewActivity from "./ReviewActivity.svelte";
   import ScenarioLike from "./ScenarioLike.svelte";
   import ScenarioMeta from "./ScenarioMeta.svelte";
@@ -48,6 +51,7 @@
     selected: number[] = [],
     all = false,
     showAll = false,
+    fit = 5,
     filtersOpen = false,
     writing = false,
     edit: Review | null = null,
@@ -159,6 +163,27 @@
       busy = false;
     }
   }
+  /** Shows as many keyword bars as the panel's free height holds (at least five), so a tall rating panel beside it leaves no gap. */
+  function fitRows(node: HTMLElement, opts: { on: boolean; count: number }) {
+    const measure = () => {
+      if (!opts.on) return;
+      if (!getComputedStyle(node).contain.includes("size")) { fit = Math.min(5, opts.count); return; }
+      const limit = node.clientHeight + 1;
+      let n = 0;
+      for (const child of Array.from(node.children) as HTMLElement[]) {
+        if (child.offsetTop - node.offsetTop + child.offsetHeight > limit) break;
+        n++;
+      }
+      fit = Math.max(n, Math.min(5, opts.count));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    measure();
+    return {
+      update(next: { on: boolean; count: number }) { opts = next; requestAnimationFrame(measure); },
+      destroy() { observer.disconnect(); },
+    };
+  }
   // Stats and filters count base keywords only; personal keywords show on their review card alone.
   $: keywords = (data?.keywords ?? []).filter(k => k.hits > 0 && !k.personal)
     .sort((a,b) => b.hits - a.hits || a.label.localeCompare(b.label, "ko") || a.id - b.id);
@@ -231,9 +256,12 @@
         <div class="kicker">KEYWORDS</div>
         <h2>키워드로 보는 후기</h2>
         {#if keywords.length}<small>전체 리뷰 중 해당 키워드를 선택한 비율 · 복수 선택</small>
-        <div class="bars">
-          {#each keywords.slice(0, showAll ? undefined : 5) as k}<button
+        <div class="bars" class:fitting={!showAll} use:fitRows={{ on: !showAll, count: keywords.length }}>
+          {#each keywords as k, i}<button
               class:chosen={selected.includes(k.id)}
+              class:clipped={!showAll && i >= fit}
+              tabindex={!showAll && i >= fit ? -1 : undefined}
+              aria-hidden={!showAll && i >= fit ? "true" : undefined}
               aria-pressed={selected.includes(k.id)}
               on:click={() => toggle(k.id)}
               ><i
@@ -243,7 +271,7 @@
               ></button
             >{/each}
         </div>
-        {#if keywords.length > 5}<button class="textbutton" on:click={() => (showAll = !showAll)}
+        {#if keywords.length > fit || showAll}<button class="textbutton" on:click={() => (showAll = !showAll)}
           >{showAll ? "접기" : "모든 키워드 보기"}</button
         >{/if}{:else}<p class="muted">아직 사용된 후기 키워드가 없어요.</p>{/if}
       </section>
@@ -318,7 +346,7 @@
             >{reviewRole(r.role,r.ho)}{r.guest ? " · 비회원" : ""}</small
           ><time datetime={r.created_at}>{date(r.created_at)}</time>
           </div>
-          {#if r.owned}<ReviewOptions {busy}
+          {#if r.owned}<ReviewOptions {busy} admin={!!$profile?.admin} on:admin={e => (adminAct = { id: r.id, action: e.detail })}
             on:edit={() => run(() => openForm(r))}
             on:remove={() => {
               if (confirm("이 리뷰를 삭제할까요?")) run(async () => {
@@ -328,11 +356,15 @@
               });
             }} />
           {:else if r.guest || $profile}<ReviewOptions {busy} guest={r.guest}
+            admin={!!$profile?.admin} on:admin={e => (adminAct = { id: r.id, action: e.detail })}
             reportReviewId={$profile ? r.id : null}
             on:reported={() => toast("신고가 접수됐어요.")}
             on:edit={() => askGuest(r.id, "edit")}
             on:remove={() => askGuest(r.id, "remove")} />{/if}
         </div>
+        {#if adminAct?.id === r.id}<div class="admin-inline">{#key adminAct.action}<ContentDetail kind="review" id={r.id} initial={adminAct.action}
+            on:cancel={() => (adminAct = null)}
+            on:changed={e => run(async () => { adminAct = null; expanded = {}; await Promise.all([load(), refreshCards()]); toast(e.detail); })} />{/key}</div>{/if}
         {#if guestAsk?.id === r.id}<form class="stack" on:submit|preventDefault={() => submitGuest(r)}>
             <label>{guestAsk.action === "edit" ? "수정하려면" : "삭제하려면"} 작성할 때 정한 비밀번호를 입력해 주세요<input
                 type="password" required autocomplete="current-password" bind:value={guestPw} /></label>

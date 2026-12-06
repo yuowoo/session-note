@@ -1261,9 +1261,26 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 
 /* "모든 키워드 보기" sits at the bottom of the keyword panel, level with the ratings panel beside it. */
 .keyword-panel { display: flex; flex-direction: column; }
+/* Collapsed, the bars take only the height left over (but at least five rows); extra rows past that are hidden. */
+.keyword-panel .bars.fitting { flex: 1 1 0; min-height: calc(5 * 2.6rem + 4 * .45rem); contain: size; overflow: hidden; align-content: start; }
+.keyword-panel .bars .clipped { visibility: hidden; }
+/* Stacked on phones there is no neighbour to match: plain list of five. */
+@media (max-width: 660px) {
+  .keyword-panel .bars.fitting { flex: none; min-height: 0; contain: none; }
+  .keyword-panel .bars .clipped { display: none; }
+}
 .keyword-panel > .textbutton { margin-top: auto; align-self: flex-start; padding-top: .75rem; }
 
 /* Spoiler comments: the same cover as spoiler reviews, a little smaller inside the thread. */
 .review-comment .spoiler-cover { min-height: 2.2rem; margin-top: .3rem; font-size: .85rem; }
 .review-comment .comment-spoiler-hide { font-size: .8rem; }
 .comment-form .check { font-size: .85rem; gap: .4rem; }
+
+/* Comment "···" menu sits at the right end of the author line, like the review menu. */
+.comment-byline > .comment-options { margin-left: auto; }
+.comment-byline > p.muted { margin: 0; }
+.comment-actions .textbutton { min-height: 0; padding: 0; font-size: .85rem; }
+.admin-inline { display: grid; gap: .5rem; padding: .75rem 1rem; border: 1px dashed var(--accent); border-radius: 10px; background: #fbf6f0; }
+.admin-inline .comment-form { margin: 0; }
+.my-review-reactions { display: flex; gap: .75rem; font-size: .85rem; }
+.my-review-reactions > span { display: inline-flex; align-items: center; gap: .25rem; }

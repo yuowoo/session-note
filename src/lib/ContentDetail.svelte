@@ -11,13 +11,15 @@
   // One item's content and the admin actions on it; used by the content list and the report inbox.
   export let kind: Kind;
   export let id: number;
-  const dispatch = createEventDispatcher<{ scenario: Card; changed: string }>();
+  /** In place on a public page: skip the preview and buttons and open this action's form right away. */
+  export let initial: Action | null = null;
+  const dispatch = createEventDispatcher<{ scenario: Card; changed: string; cancel: void }>();
   let detail: Detail | null = null, action: Action | null = null, showRaw = false;
   let title = "", body = "", reason = "", sections: Section[] = [];
   let busy = false, error = "";
   async function load() {
     error = "";
-    try { detail = await rpc<Detail>("admin_content_detail", { kind_in: kind, item: id }); }
+    try { detail = await rpc<Detail>("admin_content_detail", { kind_in: kind, item: id }); if (initial) start(initial); }
     catch (e) { error = friendly(e); }
   }
   function start(a: Action) {
@@ -38,6 +40,7 @@
   onMount(load);
 </script>
 {#if detail}
+  {#if !initial}
   {#if detail.nickname}<p>{detail.nickname}</p>{/if}
   {#if detail.body && kind === "review"}
     <!-- 리뷰 본문은 마크다운입니다. 신고 검토 때 숨은 기호까지 볼 수 있게 원문 보기를 둡니다. -->
@@ -54,6 +57,7 @@
     {:else if kind !== "comment" || detail.body != null}<button disabled={busy} on:click={() => start("hide")}>소프트 삭제</button>{/if}
     <button class="purge-button" disabled={busy} on:click={() => start("purge")}>영구 삭제</button>
   </div>
+  {/if}
   {#if action}<form class="comment-form" on:submit|preventDefault={submit}>
     {#if action === "edit"}
       {#if kind === "review"}<label>후기 제목<input maxlength="100" bind:value={title}></label>{/if}
@@ -68,8 +72,8 @@
       {:else if kind === "review"}댓글·답글 {detail.comments}개, 좋아요 {detail.likes}개와 관련 신고·처리 이력도 삭제됩니다.
       {:else if kind === "comment"}연결된 답글 {detail.replies}개는 독립 댓글로 남습니다. 원문과 수정 이력, 신고 사유가 삭제됩니다.
       {:else}연결된 신고 기록도 삭제됩니다.{/if}</p>{/if}
-    <div class="actions"><button type="button" disabled={busy} on:click={() => (action = null)}>취소</button>
-      <button disabled={busy}>{actionLabels[action]} 확인</button></div>
+    <div class="actions"><button type="button" disabled={busy} on:click={() => { action = null; if (initial) dispatch("cancel"); }}>취소</button>
+      <button class:purge-button={action === "purge"} disabled={busy}>{actionLabels[action]} 확인</button></div>
   </form>{/if}
 {:else if !error}<p role="status">불러오는 중…</p>{/if}
 {#if error}<p role="alert">{error}</p>{/if}

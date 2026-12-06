@@ -4,6 +4,7 @@
   import ScenarioCard from "$lib/ScenarioCard.svelte";
   import Cover from "$lib/Cover.svelte";
   import Stars from "$lib/Stars.svelte";
+  import Icon from "$lib/Icon.svelte";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import {
@@ -31,7 +32,7 @@
   $: nick = $profile?.nickname ?? "";
 
   import { reviewPreview } from "$lib/markdown";
-  let mine: Review[] | null = null, mineErr = "", sort: "new" | "rating" = "new";
+  let mine: Review[] | null = null, mineErr = "", sort: "new" | "likes" = "new";
   let task: Promise<Review[]>;
   $: task = $session ? reviews(null, true) : Promise.resolve([]);
   $: track(task);
@@ -42,8 +43,9 @@
       mine = rows;
     }, e => { if (t === task) mineErr = friendly(e); });
   }
-  $: sorted = [...(mine ?? [])].sort((a, b) => sort === "rating"
-    ? (b.rating ?? -1) - (a.rating ?? -1) || Date.parse(b.created_at) - Date.parse(a.created_at)
+  // 좋아요순 shows how others reacted; ties fall back to comments, then newest.
+  $: sorted = [...(mine ?? [])].sort((a, b) => sort === "likes"
+    ? (b.likes ?? 0) - (a.likes ?? 0) || (b.comments ?? 0) - (a.comments ?? 0) || Date.parse(b.created_at) - Date.parse(a.created_at)
     : Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
   const cardOf = (sid: number, all: Card[]) => all.find(c => c.id === sid);
   function openReview(r: Review, edit: boolean) {
@@ -143,7 +145,7 @@
       </div>
       {#if kind === "review" && mine?.length}<div class="segmented" role="group" aria-label="정렬">
         <button type="button" aria-pressed={sort === "new"} on:click={() => (sort = "new")}>최신순</button>
-        <button type="button" aria-pressed={sort === "rating"} on:click={() => (sort = "rating")}>별점순</button>
+        <button type="button" aria-pressed={sort === "likes"} on:click={() => (sort = "likes")}>좋아요순</button>
       </div>{/if}
     </div>
     {#if kind !== "review"}
@@ -179,6 +181,8 @@
             <small class="muted">{reviewRole(r.role, r.ho)} · {date(r.created_at)}</small>
             <Stars score={r.rating} />
             <p class="my-review-title">{reviewPreview(r)}</p>
+            <span class="my-review-reactions muted"><span aria-label={"좋아요 " + (r.likes ?? 0) + "개"}><Icon name="heart" size={14} />{r.likes ?? 0}</span>
+              <span aria-label={"댓글 " + (r.comments ?? 0) + "개"}><Icon name="comment" size={14} />{r.comments ?? 0}</span></span>
             <div class="actions">
               <button type="button" class="pill" on:click={() => openReview(r, false)}>리뷰 보기</button>
               <button type="button" class="pill" on:click={() => openReview(r, true)}>수정</button>
