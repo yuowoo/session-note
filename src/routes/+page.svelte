@@ -10,15 +10,16 @@
   import ScenarioTags from "$lib/ScenarioTags.svelte";
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
-  import { parties, structures, matchesScenario } from "$lib/scenario-search";
+  import { parties, structures, matchesScenario, byScenarioLikes } from "$lib/scenario-search";
   let { q, sort, filters, groups, tags, all } = browse;
   $: Object.assign(browse, { q, sort, filters, groups, tags, all });
   let idx = 0;
-  $: featured = $cards[idx % ($cards.length || 1)];
+  $: selection = [...$cards].sort(byScenarioLikes).slice(0, 3);
+  $: featured = selection[idx] ?? selection[0];
   $: rows = $cards.filter(c => matchesScenario(c,q,groups,tags,all))
     .sort((a, b) =>
       sort === "좋아요순"
-        ? (b.scenario_likes ?? 0) - (a.scenario_likes ?? 0) || Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? "") || b.id - a.id
+        ? byScenarioLikes(a, b)
         : sort === "평점순"
         ? (b.rating ?? -1) - (a.rating ?? -1)
         : sort === "리뷰 많은순"
@@ -43,10 +44,10 @@
           ><Icon name="book" size={17} />시나리오 살펴보기</a
         >
         <div class="slides">
-          {#each $cards.slice(0, 3) as c, i}<button
-              class:selected={idx === i}
+          {#each selection as c, i}<button
+              class:selected={featured.id === c.id}
               aria-label={c.title + " 추천 보기"}
-              aria-pressed={idx === i}
+              aria-pressed={featured.id === c.id}
               on:click={() => (idx = i)}
             ></button>{/each}
         </div>

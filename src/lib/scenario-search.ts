@@ -5,6 +5,12 @@ export const parties = [
   ["3","3PL"], ["4","4PL"], ["5","5PL 이상"],
 ] as const;
 export const structures = ["은닉 HO","시티형","레일로드","RP 중심","조사 중심","클로즈드","샌드박스"];
+export function byScenarioLikes(a: Card, b: Card) {
+  return (b.scenario_likes ?? 0) - (a.scenario_likes ?? 0)
+    || Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? "")
+    || b.id - a.id;
+}
+
 export function matchesScenario(c: Card, query: string, groups: string[], tags: string[], all: boolean) {
   const min = c.pl_min ?? c.players;
   const groupMatch = groups.some(g => {

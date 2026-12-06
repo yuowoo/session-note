@@ -25,7 +25,7 @@ test("평점 내림차순, 미평가 제외 순서와 빈 분모", () => {
   assert.equal(percent(2, 3), 67);
 });
 
-import { matchesScenario, timeLabel, distributionUrl } from "../src/lib/scenario-search.ts";
+import { byScenarioLikes, matchesScenario, timeLabel, distributionUrl } from "../src/lib/scenario-search.ts";
 const scenario = {title:"등대",system_name:"CoC",tags:["RP 중심","은닉 HO"],pl_min:2,players:4,hours:6,hours_max:8};
 const match = (c,groups=[],tags=[],all=false,q="") => matchesScenario(c,q,groups,tags,all);
 test("2–4PL 범위, 인원 복수 선택 및 5PL 경계",()=>{
@@ -71,4 +71,15 @@ test("작성 시각, 반응 수 동률, 별점 양방향과 미평가, GMPC 참�
   })) assert.deepEqual(filterReviews(feed,"",[],false,sort).map(r=>r.id), expected);
   assert.deepEqual(filterReviews(feed,"KP",[1],false,"likes").map(r=>r.id),[3,1]);
   assert.deepEqual(filterReviews(feed,"KP",[1,2],true,"comments").map(r=>r.id),[1]);
+});
+
+test("좋아요순 상위 3개는 동률일 때 등록일, ID 순이다", () => {
+  const cards = [
+    {id: 1, scenario_likes: 8},
+    {id: 2, scenario_likes: 3, created_at: "2026-12-05"},
+    {id: 3, scenario_likes: 3, created_at: "2026-12-05"},
+    {id: 4, scenario_likes: 3, created_at: "2026-12-01"},
+    {id: 5},
+  ];
+  assert.deepEqual([...cards].sort(byScenarioLikes).slice(0, 3).map(c => c.id), [1, 3, 2]);
 });
