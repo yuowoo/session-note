@@ -32,7 +32,7 @@
     busy = true; error = "";
     try {
       await rpc("admin_content_action", { kind_in: kind, item: id, action_in: action, expected: detail, changes: { title, body, reason, sections } });
-      dispatch("changed", kindLabels[kind] + " #" + id + " · " + actionLabels[action] + " 완료");
+      dispatch("changed", kindLabels[kind] + " #" + id + " · " + actionLabels[action] + "했어요.");
     } catch (e) { error = friendly(e); } finally { busy = false; }
   }
   onMount(load);

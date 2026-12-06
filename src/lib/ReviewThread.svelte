@@ -3,11 +3,12 @@
   import { demo, friendly, profile, rpc } from "./api";
   import { date, type Review, type ReviewComment } from "./model";
   import CommentTools from "./CommentTools.svelte";
-  let reporting = 0, reason = "", reported = 0;
+  import { toast } from "./toast";
+  let reporting = 0, reason = "";
   async function report(c:number) {
     if (busy) return;
     busy = true; error = "";
-    try { await rpc("report_comment",{c,reason_in:reason}); reporting=0; reason=""; reported=c; }
+    try { await rpc("report_comment",{c,reason_in:reason}); reporting=0; reason=""; toast("신고가 접수됐어요."); }
     catch(e) { error=friendly(e); } finally { busy=false; }
   }
   export let review: Review;
@@ -50,12 +51,14 @@
     if (remove && !confirm("댓글을 삭제할까요? 달린 답글은 남습니다.")) return;
     busy = true;
     error = "";
+    const done = remove ? "댓글을 삭제했어요." : editing ? "댓글을 수정했어요." : target ? "답글을 등록했어요." : "댓글을 등록했어요.";
     try {
       if (remove) await rpc("remove_review_comment", {r:review.id,c:remove.id});
       else await rpc("save_review_comment", {r:review.id,c:editing ? target?.id : null,
         parent:editing ? null : target?.id ?? null, content:draft.trim()});
       if (!remove || target?.id === remove.id) { target = null; editing = false; draft = ""; }
       await load();
+      toast(done);
     } catch (e) { error = friendly(e); }
     finally { busy = false; }
   }
@@ -75,7 +78,6 @@
               <button disabled={busy} on:click={() => mutate(c)}>삭제</button>{/if}
             {#if $profile && !c.owned}<button on:click={() => {reporting=c.id;reason="";}}>신고</button>{/if}
           </div>
-          {#if reported===c.id}<p role="status">신고가 접수되었습니다.</p>{/if}
           {#if reporting===c.id}<form class="comment-form" on:submit|preventDefault={() => report(c.id)}>
             <label>신고 사유<textarea bind:value={reason} maxlength="500" required></textarea></label>
             <div class="actions"><button type="button" on:click={() => reporting=0}>취소</button><button disabled={busy || !reason.trim()}>신고 접수</button></div>

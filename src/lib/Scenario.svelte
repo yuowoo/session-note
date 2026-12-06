@@ -1,5 +1,6 @@
 <script lang="ts">
   import ScenarioBadges from "$lib/ScenarioBadges.svelte";
+  import { toast } from "$lib/toast";
   import ScenarioTags from "$lib/ScenarioTags.svelte";
 
   import ScenarioIntro from "./ScenarioIntro.svelte";
@@ -41,7 +42,6 @@
   let data: Detail,
     rows: Review[] = [],
     err = "",
-    notice = "",
     tab = "공개 리뷰",
     role = "",
     sort = "new",
@@ -97,6 +97,13 @@
       : [...selected, id];
     if (selected.length < 2) all = false;
   }
+  /** Scrolls to a review in the public list, clearing filters that could hide it. */
+  async function showReview(id: number) {
+    tab = "공개 리뷰";
+    resetFilters();
+    await tick();
+    document.getElementById("review-" + id)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
   function resetFilters() {
     role = "";
     selected = [];
@@ -140,7 +147,7 @@
         await openForm(r, pw);
       } else {
         if (!(await guestRemove(r.id, pw))) { guestError = guestDenied; return; }
-        notice = "리뷰를 삭제했어요.";
+        toast("리뷰를 삭제했어요.");
         await Promise.all([load(), refreshCards()]);
       }
       guestAsk = null;
@@ -246,12 +253,13 @@
             {data}
             review={edit} initialSections={editSections} guestPassword={editPassword}
             on:cancel={() => (writing = false)}
-            on:saved={() =>
+            on:saved={e =>
               run(async () => {
+                const wasEdit = !!edit;
                 writing = false;
                 expanded = {};
                 await load();
-                notice = "리뷰를 저장했어요.";
+                toast(wasEdit ? "리뷰를 수정했어요." : "리뷰를 등록했어요.", e.detail ? { label: "보기", run: () => showReview(e.detail) } : undefined);
               })}
           />{/key}{/if}
     </div>
@@ -295,7 +303,6 @@
         <small role="status">전체 {rows.length}건 중 {visible.length}건</small>
       {/if}
     </div>
-    {#if notice}<p role="status">{notice}</p>{/if}
     {#each visible as r (r.id)}<article class="entry review-card" id={"review-" + r.id}>
         <div class="review-byline">
           <div class="meta">
@@ -309,11 +316,12 @@
               if (confirm("이 리뷰를 삭제할까요?")) run(async () => {
                 await rpc("remove_review", { r: r.id });
                 await Promise.all([load(), refreshCards()]);
+                toast("리뷰를 삭제했어요.");
               });
             }} />
           {:else if r.guest || $profile}<ReviewOptions {busy} guest={r.guest}
             reportReviewId={$profile ? r.id : null}
-            on:reported={() => notice = "신고가 접수됐어요."}
+            on:reported={() => toast("신고가 접수됐어요.")}
             on:edit={() => askGuest(r.id, "edit")}
             on:remove={() => askGuest(r.id, "remove")} />{/if}
         </div>

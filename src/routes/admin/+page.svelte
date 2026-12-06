@@ -5,6 +5,7 @@
   import {tick} from "svelte";
   import ContentManager from "$lib/ContentManager.svelte";
   import ReportInbox from "$lib/ReportInbox.svelte";
+  import { toast } from "$lib/toast";
   let manager:ContentManager, inbox:ReportInbox, selectedCard:Card|undefined,scenarioForm:HTMLFormElement;
   import { cards, profile, rpc, refreshCards, friendly } from "$lib/api";
   import type { Card } from "$lib/model";
@@ -41,7 +42,6 @@
     art = 0,
     tags = "",
     err = "",
-    msg = "",
     busy = false,
     keywordErr = "",
     pending: Item[] = [],
@@ -73,7 +73,7 @@
   ].join(" · ");
   function select(c?: Card) {
     selectedCard=c;
-    msg = ""; err = "";
+    err = "";
     generation++;
     reading = false;
     coverPreview = "";
@@ -143,7 +143,7 @@
   $: editingHidden = s !== 0 && !$cards.some(c => c.id === s);
   async function saveScenario() {
     if (busy) return;
-    busy = true; err = ""; msg = "";
+    busy = true; err = "";
     try {
       if (!oneOn && !multiOn) throw Error("플레이 인원에서 1인 또는 다인 중 하나 이상을 골라 주세요.");
       const saved = await rpc<number>("save_scenario_info", {
@@ -168,7 +168,7 @@
       });
       await refreshCards();
       await pick(saved);
-      msg = "시나리오를 저장했어요.";
+      toast("시나리오를 저장했어요.");
     } catch (e) {
       err = friendly(e);
     } finally {
@@ -309,7 +309,7 @@
       </fieldset>
 
       <div class="save-bar">
-        <span class="save-status">{#if err}<span role="alert">{err}</span>{:else if msg}<span role="status">{msg}</span>{/if}</span>
+        <span class="save-status">{#if err}<span role="alert">{err}</span>{/if}</span>
         <button class="primary pill" disabled={busy || reading}>{reading ? "이미지 처리 중…" : busy ? "저장 중…" : "저장"}</button>
       </div>
     </form>
@@ -330,11 +330,11 @@
           <b>{k.label}</b>
           <div class="actions">
             {#each ["approve", "reject"] as action}<button disabled={busy}
-                on:click={() => runKeyword(() => rpc("resolve_keyword", { k: k.id, decision: action }))}>{action === "approve" ? "승인" : "반려"}</button>{/each}
+                on:click={() => runKeyword(async () => { await rpc("resolve_keyword", { k: k.id, decision: action }); toast(action === "approve" ? "키워드 제안을 승인했어요." : "키워드 제안을 반려했어요."); })}>{action === "approve" ? "승인" : "반려"}</button>{/each}
           </div>
           <label>유사한 기존 키워드<select bind:value={targets[k.id]}><option value={undefined}>선택</option>{#each approved as t}<option value={t.id}>{t.label}</option>{/each}</select></label>
           <button disabled={busy || !targets[k.id]}
-            on:click={() => runKeyword(() => rpc("resolve_keyword", { k: k.id, decision: "merge", target: targets[k.id] }))}>중복 제안 정리</button>
+            on:click={() => runKeyword(async () => { await rpc("resolve_keyword", { k: k.id, decision: "merge", target: targets[k.id] }); toast("중복 제안을 정리했어요."); })}>중복 제안 정리</button>
         </article>{/each}
       {#if keywordErr}<p role="alert">{keywordErr}</p>{/if}
     </section>{:else if keywordErr}<p role="alert">{keywordErr}</p>{/if}

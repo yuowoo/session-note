@@ -3,11 +3,12 @@
   import { rpc, friendly } from "./api";
   import type { Card } from "./model";
   import ContentDetail from "./ContentDetail.svelte";
+  import { toast } from "./toast";
   import { kindLabels, kinds, type Kind } from "./content-kinds";
   type Row = { id: number; label: string; context: string; hidden: boolean };
   const dispatch = createEventDispatcher<{ scenario: Card; changed: void }>();
   let kind: Kind = "scenario", query = "", rows: Row[] = [], pages: (number | null)[] = [null], more = false;
-  let selected = 0, loading = false, error = "", notice = "", version = 0;
+  let selected = 0, loading = false, error = "", version = 0;
   async function list(reset = true) {
     const seq = ++version; selected = 0; error = ""; loading = true;
     if (reset) pages = [null];
@@ -18,7 +19,7 @@
     finally { if (seq === version) loading = false; }
   }
   /** Reloads the current page of the list, e.g. when the tab is shown again. */
-  export function refresh() { notice = ""; return list(false); }
+  export function refresh() { return list(false); }
   const placeholders: Record<Kind, string> = {
     scenario: "시나리오 번호 또는 제목",
     review: "리뷰 번호, 제목 또는 내용",
@@ -26,7 +27,7 @@
     message: "글 번호 또는 내용",
   };
   async function changed(message: string) {
-    notice = message;
+    toast(message);
     await list(false);
     dispatch("changed");
   }
@@ -35,9 +36,8 @@
 <section class="panel stack" id="content-manager">
   <h2>콘텐츠 관리</h2>
   <div class="segmented" role="group" aria-label="콘텐츠 종류">{#each kinds as k}<button type="button" aria-pressed={kind === k}
-    on:click={() => { kind = k; query = ""; notice = ""; list(); }}>{kindLabels[k]}</button>{/each}</div>
+    on:click={() => { kind = k; query = ""; list(); }}>{kindLabels[k]}</button>{/each}</div>
   <form class="content-search" on:submit|preventDefault={() => list()}><input type="search" aria-label="콘텐츠 검색" placeholder={placeholders[kind]} bind:value={query}><button>검색</button></form>
-  {#if notice}<p role="status" class="content-notice">{notice}</p>{/if}
   {#if loading}<p role="status">불러오는 중…</p>{:else}
     <div class="content-list">
     {#each rows as row (row.id)}<article class="content-row" class:open={selected === row.id}>

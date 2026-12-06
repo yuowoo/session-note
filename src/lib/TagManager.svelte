@@ -4,6 +4,7 @@
   import type { Keyword } from "./model";
 
   import { menuLabel, orderedMenus } from "./tag-menus";
+  import { toast } from "./toast";
 
   /** shared: the admin editor for base keywords. Otherwise the member's own keywords as chips. */
   export let shared = false;
@@ -11,7 +12,7 @@
   type Tag = Pick<Keyword, "id" | "label" | "icon"> & { kind?: string; uses?: number };
   let menus: string[] = [], menu = "중립", newMenu = "";
   let items: Tag[] = [], selected: number | null = null;
-  let label = "", icon = "🏷️", error = "", message = "", busy = false;
+  let label = "", icon = "🏷️", error = "", busy = false;
   // Personal chips: which one is being renamed, and the add box at the end.
   let editing: number | null = null, adding = false, newLabel = "", newIcon = "";
   function choose(id: number | null) {
@@ -31,7 +32,7 @@
     items = await rpc<Tag[]>("managed_tags", { shared });
   }
   async function save(remove: boolean) {
-    error = message = "";
+    error = "";
     busy = true;
     try {
       if (shared && remove) {
@@ -50,11 +51,11 @@
       editing = null;
       await refresh();
       dispatch("changed");
-      message = remove ? "키워드를 삭제했어요." : "키워드를 저장했어요.";
+      toast(remove ? "키워드를 삭제했어요." : "키워드를 저장했어요.");
     } catch (e) { error = friendly(e); }
     finally { busy = false; }
   }
-  function startEdit(t: Tag) { choose(t.id); editing = t.id; adding = false; error = message = ""; }
+  function startEdit(t: Tag) { choose(t.id); editing = t.id; adding = false; error = ""; }
   function startRemove(t: Tag) { choose(t.id); void save(true); }
   async function add() {
     if (!newLabel.trim() || busy) return;
@@ -93,7 +94,7 @@
     </div>
     <div class="actions"><button class="primary pill" disabled={busy}>키워드 저장</button>
       {#if selected}<button type="button" disabled={busy} on:click={() => save(true)}>키워드 삭제</button>{/if}
-      {#if error}<span role="alert">{error}</span>{:else if message}<span role="status">{message}</span>{/if}
+      {#if error}<span role="alert">{error}</span>{/if}
     </div>
   </form>
 </section>
@@ -123,6 +124,6 @@
     <div class="actions"><button class="primary pill" disabled={busy}>저장</button>
       <button type="button" disabled={busy} on:click={() => { editing = null; choose(null); }}>취소</button></div>
   </form>{/if}
-  {#if error}<p role="alert">{error}</p>{:else if message}<p role="status">{message}</p>{/if}
+  {#if error}<p role="alert">{error}</p>{/if}
 </section>
 {/if}
