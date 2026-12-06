@@ -17,12 +17,13 @@
     loadProfile,
     friendly,
   } from "$lib/api";
-  import { reviewRole, date, openReviewKey, type Review, type Card } from "$lib/model";
+  import { reviewRole, date, openReviewKey, type Review, type Card, type Message } from "$lib/model";
+  type Category = NonNullable<Message["category"]>;
   import { pendingWithdrawal } from "$lib/withdrawal";
   import { toast } from "$lib/toast";
-  const tabs = ["내 리뷰", "좋아요", "내 키워드", "계정"] as const;
+  const tabs = ["내 글", "좋아요", "내 키워드", "계정"] as const;
   type Tab = typeof tabs[number];
-  let tab: Tab = "내 리뷰";
+  let tab: Tab = "내 글";
   // Returning from the withdrawal re-login lands here; its dialog lives in the account tab.
   onMount(() => { if (pendingWithdrawal()) tab = "계정"; });
 
@@ -49,6 +50,26 @@
     sessionStorage.setItem(openReviewKey, JSON.stringify({ sid: r.sid, id: r.id, edit }));
     void goto("#/scenario/" + r.sid);
   }
+
+  // My review comments and completer-community posts, shown beside my reviews under "내 글".
+  type MyComment = { id: number; rid: number; sid: number; scenario: string; reply: boolean; body: string; created_at: string;
+    admin_edited: boolean; review_title: string | null; review_spoiler: boolean; review_nickname: string };
+  type MyPost = { id: number; sid: number; scenario: string; category: Category; body: string; created_at: string };
+  let kind: "review" | "comment" | "post" = "review";
+  let activity: { comments: MyComment[]; posts: MyPost[] } | null = null, activityErr = "";
+  $: if ($profile && !$demo) loadActivity();
+  async function loadActivity() {
+    activityErr = "";
+    try { activity = await rpc("my_activity"); }
+    catch (e) { activityErr = friendly(e); activity = { comments: [], posts: [] }; }
+  }
+  const categoryLabels: Record<Category, string> = { general: "일반", tip: "개변 공유", info: "정보" };
+  const reviewName = (c: MyComment) => c.review_spoiler ? "스포일러 리뷰" : c.review_title?.trim() || c.review_nickname + " 님의 리뷰";
+  function openAt(sid: number, ask: { id?: number; room?: boolean }) {
+    sessionStorage.setItem(openReviewKey, JSON.stringify({ sid, id: ask.id ?? 0, edit: false, room: !!ask.room }));
+    void goto("#/scenario/" + sid);
+  }
+  $: written = (mine?.length ?? 0) + (activity ? activity.comments.length + activity.posts.length : 0);
 
   // Liked scenarios (ids, newest like first).
   let liked: number[] | null = null, likedErr = "";
@@ -110,21 +131,46 @@
     <span class="muted">리뷰 {mine?.length ?? "–"} · 좋아요 {liked ? likedCards.length : "–"}</span>
   </div>
   <div class="page-tabs"><div class="segmented" role="group" aria-label="마이페이지 영역">
-    {#each tabs as t}<button type="button" aria-pressed={tab === t} on:click={() => (tab = t)}>{t}{#if t === "내 리뷰" && mine}<span class="tab-count">{mine.length}</span>{:else if t === "좋아요" && liked}<span class="tab-count">{likedCards.length}</span>{/if}</button>{/each}
+    {#each tabs as t}<button type="button" aria-pressed={tab === t} on:click={() => (tab = t)}>{t}{#if t === "내 글" && mine}<span class="tab-count">{written}</span>{:else if t === "좋아요" && liked}<span class="tab-count">{likedCards.length}</span>{/if}</button>{/each}
   </div></div>
 
-  <div hidden={tab !== "내 리뷰"}>
-    {#if mineErr}<p role="alert">{mineErr}</p>
+  <div hidden={tab !== "내 글"}>
+    <div class="my-review-tools">
+      <div class="segmented" role="group" aria-label="글 종류">
+        <button type="button" aria-pressed={kind === "review"} on:click={() => (kind = "review")}>리뷰{#if mine}<span class="tab-count">{mine.length}</span>{/if}</button>
+        <button type="button" aria-pressed={kind === "comment"} on:click={() => (kind = "comment")}>댓글{#if activity}<span class="tab-count">{activity.comments.length}</span>{/if}</button>
+        <button type="button" aria-pressed={kind === "post"} on:click={() => (kind = "post")}>커뮤니티 글{#if activity}<span class="tab-count">{activity.posts.length}</span>{/if}</button>
+      </div>
+      {#if kind === "review" && mine?.length}<div class="segmented" role="group" aria-label="정렬">
+        <button type="button" aria-pressed={sort === "new"} on:click={() => (sort = "new")}>최신순</button>
+        <button type="button" aria-pressed={sort === "rating"} on:click={() => (sort = "rating")}>별점순</button>
+      </div>{/if}
+    </div>
+    {#if kind !== "review"}
+      {#if activityErr}<p role="alert">{activityErr}</p>
+      {:else if !activity}<p role="status">불러오는 중…</p>
+      {:else if kind === "comment"}
+        {#each activity.comments as c (c.id)}<article class="my-activity">
+          <div class="my-activity-head"><span class="my-review-scenario">{c.scenario}</span>{#if c.reply}<span class="room-chip">답글</span>{/if}</div>
+          <small class="muted">{reviewName(c)}에 남긴 {c.reply ? "답글" : "댓글"} · {date(c.created_at)}{#if c.admin_edited} · 관리자에 의해 수정됨{/if}</small>
+          <p class="my-activity-body">{c.body}</p>
+          <div class="actions"><button type="button" class="pill" on:click={() => openAt(c.sid, { id: c.rid })}>리뷰에서 보기</button></div>
+        </article>{:else}<div class="panel empty-state"><p>리뷰에 남긴 댓글과 답글이 여기에 모여요.</p></div>{/each}
+      {:else}
+        {#each activity.posts as m (m.id)}<article class="my-activity">
+          <div class="my-activity-head"><span class="my-review-scenario">{m.scenario}</span><span class="room-chip" data-category={m.category ?? "general"}>{categoryLabels[m.category ?? "general"]}</span></div>
+          <small class="muted">완주자 커뮤니티 · {date(m.created_at)}</small>
+          <p class="my-activity-body">{m.body}</p>
+          <div class="actions"><button type="button" class="pill" on:click={() => openAt(m.sid, { room: true })}>커뮤니티에서 보기</button></div>
+        </article>{:else}<div class="panel empty-state"><p>완주자 커뮤니티에 쓴 글이 여기에 모여요.</p></div>{/each}
+      {/if}
+    {:else if mineErr}<p role="alert">{mineErr}</p>
     {:else if !mine}<p role="status">리뷰를 불러오는 중…</p>
     {:else if !mine.length}<div class="panel empty-state">
         <p>시나리오 탐색에서 첫 리뷰를 남겨 보세요.</p>
         <a class="button primary pill fit" href="#/">시나리오 탐색</a>
       </div>
     {:else}
-      <div class="my-review-tools"><div class="segmented" role="group" aria-label="정렬">
-        <button type="button" aria-pressed={sort === "new"} on:click={() => (sort = "new")}>최신순</button>
-        <button type="button" aria-pressed={sort === "rating"} on:click={() => (sort = "rating")}>별점순</button>
-      </div></div>
       <div class="my-reviews">
         {#each sorted as r (r.id)}{@const card = cardOf(r.sid, $cards)}<article class="my-review">
           <div class="my-review-thumb">{#if card}<Cover {card} />{:else}<img src="/art/0.webp" alt="" />{/if}</div>

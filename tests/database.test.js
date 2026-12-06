@@ -256,6 +256,31 @@ test("완주자 방 말머리: 기본 일반, 개변 공유·정보 저장, 잘�
     assert.match(context, /개변 공유$/);
   } finally { await db.exec("rollback"); }
 });
+test("마이페이지 내 활동: 내 댓글·답글과 커뮤니티 글만, 숨김 리뷰 아래 댓글 제외", async () => {
+  await db.exec("reset role; begin");
+  try {
+    await login(alice);
+    await exec("select public.room_join(1,true)");
+    await exec("select public.room_post(1,'내 팁','tip')");
+    const r = await value("select public.save_titled_review(1,null,'','PL','활동 확인','본문',false,'{\"overall\":4}','{}',null,'{}','{}')");
+    await exec("select public.save_review_comment($1,null,null,'내 댓글')", [r]);
+    const top = (await value("select public.review_thread($1)", [r])).find(c => c.body === "내 댓글").id;
+    await exec("select public.save_review_comment($1,null,$2,'내 답글')", [r, top]);
+    let mine = await value("select public.my_activity()");
+    assert.deepEqual(mine.comments.slice(0, 2).map(c => [c.body, c.reply, c.review_title]), [["내 답글", true, "활동 확인"], ["내 댓글", false, "활동 확인"]]);
+    assert.deepEqual([mine.posts[0].body, mine.posts[0].category, mine.posts[0].sid], ["내 팁", "tip", 1]);
+    await login(bob);
+    mine = await value("select public.my_activity()");
+    assert.ok(!mine.comments.some(c => c.rid === r) && !mine.posts.some(p => p.body === "내 팁"));
+    await db.exec("reset role");
+    await exec("update archive.reviews set admin_hidden=true where id=$1", [r]);
+    await login(alice);
+    mine = await value("select public.my_activity()");
+    assert.ok(!mine.comments.some(c => c.rid === r));
+    await anon();
+    await fails("select public.my_activity()", [], /permission denied/);
+  } finally { await db.exec("rollback"); }
+});
 test("비회원 닉네임은 회원 닉네임과 공백·대소문자 무시로 겹칠 수 없음", async () => {
   await clearGuests();
   await login(carol);
