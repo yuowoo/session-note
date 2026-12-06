@@ -46,6 +46,12 @@ before(async () => {
     await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
   await exec("insert into auth.users values($1),($2),($3)", [alice, bob, carol]);
 });
+// A failed statement aborts the surrounding transaction, so expected failures run inside a savepoint.
+async function fails(sql, params, pattern) {
+  await db.exec("savepoint expected_failure");
+  await assert.rejects(value(sql, params), pattern);
+  await db.exec("rollback to savepoint expected_failure");
+}
 async function anon(ip = "198.51.100.1") {
   await db.exec("reset role");
   await value("select set_config('request.jwt.claims','',false)");
@@ -94,7 +100,13 @@ test("리뷰 없는 시나리오의 회원별 좋아요, 중복 요청 및 권�
     const card = (await value("select public.catalog()")).find(c => c.id === 1);
     assert.deepEqual([card.scenario_likes, card.review_count, card.rating_count, card.rating], [1, 0, 0, null]);
     assert.deepEqual(await state(), {count: 1, liked: false});
+    await fails("select public.my_liked_scenarios()", [], /permission denied/);
+    await login(bob);
+    assert.deepEqual(await value("select public.my_liked_scenarios()"), [1]);
+    await login(alice);
+    assert.deepEqual(await value("select public.my_liked_scenarios()"), []);
     await login(bob,"otp");
+    await fails("select public.my_liked_scenarios()", [], /회원/);
     await assert.rejects(like(false), /회원/);
   } finally {
     await db.exec("rollback");
@@ -1032,6 +1044,34 @@ for (const provider of ["google", "custom:naver"]) {
     assert.equal(await value("select count(*)::int from auth.sessions where user_id=$1",[user]),0);
   });
 }
+
+test("소셜 로그인이 없는 회원은 같은 세션에서 닉네임을 다시 입력해 탈퇴", async () => {
+  await db.exec("reset role; begin");
+  try {
+    const user = crypto.randomUUID(), sid = crypto.randomUUID(), other = crypto.randomUUID();
+    await exec("insert into auth.users values($1)", [user]);
+    await exec("insert into auth.sessions(id,user_id) values($1,$2),($3,$2)", [sid, user, other]);
+    await login(user, "password", sid);
+    await value("select public.profile_save('닉네임 탈퇴')");
+    const r = await value("select public.save_titled_review(1,null,'닉네임 탈퇴','PL','남는 제목','본문',false,'{\"overall\":4}','{1}',null,'{}','{}')");
+    const ticket = await value("select public.begin_withdrawal()");
+    const sql = "select public.finish_withdrawal_by_nickname($1,$2)", finish = nick => value(sql, [ticket, nick]);
+    await fails(sql, [ticket, "다른 이름"], /일치/);
+    await login(user, "password", other);
+    await fails(sql, [ticket, "닉네임 탈퇴"], /만료/);
+    await login(user, "oauth", sid);
+    await fails(sql, [ticket, "닉네임 탈퇴"], /소셜/);
+    await login(user, "password", sid);
+    await finish("  닉네임 탈퇴 ");
+    await finish("닉네임 탈퇴"); // lost-response retry
+    assert.equal(await value("select public.withdrawal_completed($1)", [ticket]), true);
+    await login(bob);
+    const row = (await value("select public.review_feed(1,false)")).find(x => x.id === r);
+    assert.deepEqual([row.nickname, row.title, row.owned], ["탈퇴한 사용자", "남는 제목", false]);
+    await db.exec("reset role");
+    assert.equal(await value("select count(*)::int from auth.users where id=$1", [user]), 0);
+  } finally { await db.exec("rollback"); }
+});
 
 test("마지막 관리자 보호와 최종 확인 시 권한 재검사", async () => {
   await db.exec("reset role; begin");

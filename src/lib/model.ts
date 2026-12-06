@@ -166,3 +166,6 @@ export function reviewArgs(input: ReviewInput) {
     tags: input.tags,
   };
 }
+
+// My Page hands the scenario page one review to scroll to or edit, through sessionStorage.
+export const openReviewKey = "session-note-open-review";

@@ -29,6 +29,7 @@
     filterReviews,
     percent,
     date,
+    openReviewKey,
   } from "./model";
   import ReviewBody from "./ReviewBody.svelte";
   import { loadEditor } from "./editor-loader";
@@ -73,8 +74,22 @@
       busy = false;
     }
   }
+  // My Page asks to open one review: scroll to it, or open its edit form when it is the reader's own.
+  async function openRequested() {
+    const raw = sessionStorage.getItem(openReviewKey);
+    if (!raw) return;
+    sessionStorage.removeItem(openReviewKey);
+    const ask = JSON.parse(raw) as { sid: number; id: number; edit: boolean };
+    const r = rows.find(x => x.id === ask.id);
+    if (ask.sid !== sid || !r) return;
+    tab = "공개 리뷰";
+    resetFilters();
+    if (ask.edit && r.owned) { await openForm(r); return; }
+    await tick();
+    document.getElementById("review-" + r.id)?.scrollIntoView({ block: "start" });
+  }
   onMount(() => {
-    run(load);
+    run(async () => { await load(); await openRequested(); });
   });
   function toggle(id: number) {
     selected = selected.includes(id)
@@ -281,7 +296,7 @@
       {/if}
     </div>
     {#if notice}<p role="status">{notice}</p>{/if}
-    {#each visible as r (r.id)}<article class="entry review-card">
+    {#each visible as r (r.id)}<article class="entry review-card" id={"review-" + r.id}>
         <div class="review-byline">
           <div class="meta">
           <strong>{r.nickname}</strong>{#if r.admin_edited}<small>관리자에 의해 수정됨</small>{/if}<small

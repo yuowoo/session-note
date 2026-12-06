@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { client, session, rpc, friendly } from "./api";
+  import { client, session, profile, rpc, friendly } from "./api";
   import { pendingWithdrawal, pendingKey, completed } from "./withdrawal";
   let dialog: HTMLDialogElement, busy = false, error = "";
   let pending: ReturnType<typeof pendingWithdrawal> = null;
@@ -37,6 +37,25 @@
       if (authError) throw authError;
     } catch(e) { sessionStorage.removeItem(pendingKey); error = friendly(e); busy = false; }
   }
+  // Accounts with no Google or Naver login confirm by typing their nickname instead of logging in again.
+  let nickInput = "";
+  $: nickOk = !!$profile && nickInput.trim().toLowerCase() === $profile.nickname.trim().toLowerCase();
+  async function finishByNickname() {
+    if (!nickOk || busy) return;
+    busy = true; error = "";
+    let ticket = "";
+    try {
+      ticket = await rpc<string>("begin_withdrawal");
+      sessionStorage.setItem(pendingKey, JSON.stringify({ticket, owner: $session?.user.id}));
+      try { await rpc("finish_withdrawal_by_nickname", { ticket, nick: nickInput }); }
+      catch(e) { if (!await completed(ticket)) throw e; }
+      location.replace(location.origin + "/");
+    } catch(e) {
+      sessionStorage.removeItem(pendingKey);
+      if (ticket) await rpc("cancel_withdrawal", {ticket}).catch(() => {});
+      error = friendly(e); busy = false;
+    }
+  }
   async function finish() {
     if (!pending || pending.owner !== $session?.user.id || busy) return;
     busy = true; error = "";
@@ -48,22 +67,25 @@
     } catch(e) { error = friendly(e); busy = false; }
   }
 </script>
-{#if providers.length || pending}
-<section class="panel stack">
-  <h2>계정 관리</h2>
-  <button class="fit" on:click={() => dialog.showModal()}>회원 탈퇴</button>
+<section class="stack withdraw-section">
+  <h3>회원 탈퇴</h3>
+  <p class="muted">탈퇴해도 남긴 리뷰와 댓글은 ‘탈퇴한 사용자’로 남아요. 자세한 내용은 다음 화면에서 확인할 수 있어요.</p>
+  <button class="fit" on:click={() => { nickInput = ""; error = ""; dialog.showModal(); }}>회원 탈퇴</button>
 </section>
-{/if}
 <dialog bind:this={dialog} aria-labelledby="withdraw-title" on:cancel={e => { e.preventDefault(); if (!busy) cancel(); }}>
   <div class="stack">
     <h2 id="withdraw-title">세션노트 회원 탈퇴</h2>
     <p>계정과 프로필, 누른 좋아요, 완주자 방 입장 권한이 삭제됩니다. Google·네이버 계정은 계속 사용할 수 있어요.</p>
     <p>남겨 둔 리뷰·댓글·대댓글과 완주자 방 글은 ‘탈퇴한 사용자’로 표시됩니다. 별점과 태그도 남으며, 재가입해도 이전 글을 수정하거나 삭제할 수 없어요. 직접 지우고 싶은 글이 있다면 취소하고 먼저 정리해 주세요.</p>
+    {#if !pending && !providers.length && $profile}<label><span>확인을 위해 닉네임 <b>{$profile.nickname}</b>을(를) 입력해 주세요</span>
+      <input autocomplete="off" bind:value={nickInput} on:keydown={e => { if (e.key === "Enter") finishByNickname(); }} /></label>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
     <div class="actions">
       <button disabled={busy} on:click={cancel}>취소</button>
       {#if pending}
         <button class="primary" disabled={busy || pending.owner !== $session?.user.id} on:click={finish}>{busy ? "처리 중…" : "확인하고 회원 탈퇴"}</button>
+      {:else if !providers.length}
+        <button class="danger" disabled={busy || !nickOk} on:click={finishByNickname}>{busy ? "처리 중…" : "회원 탈퇴"}</button>
       {:else}
         {#each providers as p}<button disabled={busy} on:click={() => authenticate(p)}>{p === "google" ? "Google" : "네이버"}로 본인 확인</button>{/each}
       {/if}
@@ -75,4 +97,7 @@
   dialog::backdrop { background: #23282066; }
   p, h2 { margin: 0; }
   .actions { flex-wrap: wrap; }
+  .withdraw-section h3 { margin: 0; font-size: 1rem; }
+  .danger { background: #a3321f; border-color: #a3321f; color: #fff; }
+  .danger:disabled { opacity: .45; }
 </style>
