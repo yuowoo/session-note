@@ -22,11 +22,32 @@
   type Category = NonNullable<Message["category"]>;
   import { pendingWithdrawal } from "$lib/withdrawal";
   import { toast } from "$lib/toast";
-  const tabs = ["내 글", "좋아요", "내 키워드", "계정"] as const;
+  import { unreadNotices, refreshNotices, noticeText, type Notice } from "$lib/notifications";
+  const tabs = ["알림", "내 글", "좋아요", "내 키워드", "계정"] as const;
   type Tab = typeof tabs[number];
   let tab: Tab = "내 글";
   // Returning from the withdrawal re-login lands here; its dialog lives in the account tab.
-  onMount(() => { if (pendingWithdrawal()) tab = "계정"; });
+  // Otherwise new notifications, if any, open first.
+  onMount(async () => {
+    if (pendingWithdrawal()) { tab = "계정"; return; }
+    await refreshNotices();
+    if ($unreadNotices > 0 && tab === "내 글") tab = "알림";
+  });
+
+  // Opening the tab lists the latest notifications, then marks them all seen (the list keeps its "new" marks).
+  let notices: Notice[] | null = null, noticesErr = "", noticeSeq = 0;
+  $: if (tab === "알림" && $profile && !$demo) void loadNotices();
+  async function loadNotices() {
+    const mine = ++noticeSeq;
+    noticesErr = "";
+    try {
+      const rows = await rpc<Notice[]>("my_notifications");
+      if (mine !== noticeSeq) return;
+      notices = rows;
+      if (rows.some(n => n.unread)) { await rpc("mark_notifications_seen"); unreadNotices.set(0); }
+    } catch (e) { if (mine === noticeSeq) { noticesErr = friendly(e); notices = notices ?? []; } }
+  }
+  const noticeReview = (n: Notice) => n.review_title?.trim() ? `‘${n.review_title.trim()}’` : "리뷰";
 
   let nick = "", nickErr = "", logoutErr = "", busy = false;
   $: nick = $profile?.nickname ?? "";
@@ -67,8 +88,8 @@
   }
   const categoryLabels: Record<Category, string> = { general: "일반", tip: "개변 공유", info: "정보" };
   const reviewName = (c: MyComment) => c.review_spoiler ? "스포일러 리뷰" : c.review_title?.trim() || c.review_nickname + " 님의 리뷰";
-  function openAt(sid: number, ask: { id?: number; room?: boolean }) {
-    sessionStorage.setItem(openReviewKey, JSON.stringify({ sid, id: ask.id ?? 0, edit: false, room: !!ask.room }));
+  function openAt(sid: number, ask: { id?: number; room?: boolean; comment?: number }) {
+    sessionStorage.setItem(openReviewKey, JSON.stringify({ sid, id: ask.id ?? 0, edit: false, room: !!ask.room, comment: ask.comment ?? 0 }));
     void goto("#/scenario/" + sid);
   }
   $: written = (mine?.length ?? 0) + (activity ? activity.comments.length + activity.posts.length : 0);
@@ -133,8 +154,27 @@
     <span class="muted">리뷰 {mine?.length ?? "–"} · 좋아요 {liked ? likedCards.length : "–"}</span>
   </div>
   <div class="page-tabs"><div class="segmented" role="group" aria-label="마이페이지 영역">
-    {#each tabs as t}<button type="button" aria-pressed={tab === t} on:click={() => (tab = t)}>{t}{#if t === "내 글" && mine}<span class="tab-count">{written}</span>{:else if t === "좋아요" && liked}<span class="tab-count">{likedCards.length}</span>{/if}</button>{/each}
+    {#each tabs as t}<button type="button" aria-pressed={tab === t} on:click={() => (tab = t)}>{t}{#if t === "알림" && $unreadNotices > 0}<span class="tab-badge">{$unreadNotices > 99 ? "99+" : $unreadNotices}</span>{:else if t === "내 글" && mine}<span class="tab-count">{written}</span>{:else if t === "좋아요" && liked}<span class="tab-count">{likedCards.length}</span>{/if}</button>{/each}
   </div></div>
+
+  <div hidden={tab !== "알림"}>
+    {#if noticesErr}<p role="alert">{noticesErr}</p>{/if}
+    {#if $demo}<div class="panel empty-state"><p>데모 모드에서는 알림을 받을 수 없어요.</p></div>
+    {:else if !notices}<p role="status">알림을 불러오는 중…</p>
+    {:else}
+      {#each notices as n (n.kind + n.id)}{#if n.kind === "inquiry_answer"}<article class="notice" class:unread={n.unread}>
+        <span class="notice-head"><Icon name="comment" size={15} /><strong>{noticeText(n)}</strong>{#if n.unread}<span class="notice-new">새 알림</span>{/if}</span>
+        <small class="muted">{n.scenario ? n.scenario + " · " : ""}{date(n.created_at)}</small>
+        <span class="notice-sent">내가 보낸 제보 · {n.detail}</span>
+        <p class="notice-answer">{n.excerpt}</p>
+      </article>{:else}<button type="button" class="notice" class:unread={n.unread} on:click={() => openAt(n.sid ?? 0, { id: n.rid ?? 0, comment: n.id })}>
+        <span class="notice-head"><Icon name="comment" size={15} /><strong>{noticeText(n)}</strong>{#if n.unread}<span class="notice-new">새 알림</span>{/if}</span>
+        <small class="muted">{n.scenario} · {noticeReview(n)} · {date(n.created_at)}</small>
+        <span class="notice-body">{n.excerpt ?? "스포일러가 포함된 " + (n.kind === "comment" ? "댓글" : "답글")}</span>
+      </button>{/if}{:else}<div class="panel empty-state"><p>내 리뷰에 댓글이 달리거나 내 댓글에 답글이 달리면 여기에서 알려 드려요.</p></div>{/each}
+      <p class="muted notice-note">최근 알림 50개까지 보여요.</p>
+    {/if}
+  </div>
 
   <div hidden={tab !== "내 글"}>
     <div class="my-review-tools">

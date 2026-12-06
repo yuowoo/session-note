@@ -60,6 +60,10 @@ export interface ReviewComment {
   deleted?: boolean;
   /** Marked as a spoiler: other readers get a null body until they open it. */
   spoiler?: boolean;
+  /** The reply this one answered, when it answered a reply rather than the top-level comment. */
+  reply_to?: number | null;
+  /** That reply's author, shown as "@nickname"; null once that reply is gone. */
+  reply_to_nickname?: string | null;
 }
 export interface Review extends Partial<Activity> {
   admin_edited?: boolean;

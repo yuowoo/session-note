@@ -6,8 +6,11 @@
   import ReviewThread from "./ReviewThread.svelte";
   export let review: Review;
   export let locked: boolean;
+  /** A comment to open the thread at, e.g. from a notification. */
+  export let focus = 0;
   const dispatch = createEventDispatcher<{change: Partial<Activity>}>();
   let open = false, saving = false, hint = "", needsLogin = false, lockedHint = false;
+  $: if (focus && !locked) open = true;
   $: if (locked) open = false;
   $: if (!locked) lockedHint = false;
   function toggleThread() {
@@ -43,6 +46,6 @@
   {:else if hint}<span role="status">{hint}</span>{/if}
 
 {#if open && !locked}
-  <ReviewThread {review} on:count={e => dispatch("change", {comments:e.detail})}/>
+  <ReviewThread {review} {focus} on:count={e => dispatch("change", {comments:e.detail})}/>
 {/if}
 </div>

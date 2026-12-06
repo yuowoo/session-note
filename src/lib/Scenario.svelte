@@ -51,6 +51,7 @@
     selected: number[] = [],
     all = false,
     showAll = false,
+    focusComment: { review: number; comment: number } | null = null,
     fit = 5,
     filtersOpen = false,
     writing = false,
@@ -83,13 +84,15 @@
     const raw = sessionStorage.getItem(openReviewKey);
     if (!raw) return;
     sessionStorage.removeItem(openReviewKey);
-    const ask = JSON.parse(raw) as { sid: number; id: number; edit: boolean; room?: boolean };
+    const ask = JSON.parse(raw) as { sid: number; id: number; edit: boolean; room?: boolean; comment?: number };
     if (ask.sid === sid && ask.room) { tab = "완주자 커뮤니티"; return; }
     const r = rows.find(x => x.id === ask.id);
     if (ask.sid !== sid || !r) return;
     tab = "공개 리뷰";
     resetFilters();
     if (ask.edit && r.owned) { await openForm(r); return; }
+    // From a notification: open the review's comments and point at that comment (spoiler reviews stay closed until opened).
+    if (ask.comment) focusComment = { review: r.id, comment: ask.comment };
     await tick();
     document.getElementById("review-" + r.id)?.scrollIntoView({ block: "start" });
   }
@@ -416,7 +419,7 @@
               >{data.keywords.find((t) => t.id === k)?.icon} {data.keywords.find((t) => t.id === k)?.label}</small
             >{/each}
         </div>{/if}
-        <ReviewActivity review={r} locked={r.spoiler && !expanded[r.id]}
+        <ReviewActivity review={r} locked={r.spoiler && !expanded[r.id]} focus={focusComment?.review === r.id ? focusComment.comment : 0}
           on:change={e => rows = rows.map(item => item.id === r.id ? {...item,...e.detail} : item)} />
       </article>{:else}<div class="empty">
         {rows.length

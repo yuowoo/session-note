@@ -14,6 +14,7 @@ export const toolLabels: Record<Tool, [string, string]> = {
 export const toolsFor = {
   review: ["heading", "bold", "italic", "strike", "quote", "bullet", "ordered", "rule", "spoiler"] as Tool[],
   section: ["bold", "italic", "strike", "quote", "bullet"] as Tool[],
+  page: ["heading", "bold", "italic", "strike", "quote", "bullet", "ordered", "rule"] as Tool[],
 };
 let pending: Promise<typeof import("./editor.ts")> | null = null;
 export function loadEditor() {
