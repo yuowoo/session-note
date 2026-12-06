@@ -12,7 +12,8 @@
     friendly,
   } from "$lib/api";
   import { pendingKey, pendingWithdrawal, completed } from "$lib/withdrawal";
-  let withdrawalNotice = "";
+  import Toaster from "$lib/Toaster.svelte";
+  import { toast } from "$lib/toast";
   import Icon from "$lib/Icon.svelte";
   import "../style.css";
   let ready = false,
@@ -26,7 +27,7 @@
         session.set(null); profile.set(null);
         sessionStorage.removeItem(pendingKey);
         history.replaceState(history.state,"","/#/");
-        withdrawalNotice = "회원 탈퇴가 완료됐어요.";
+        toast("회원 탈퇴가 완료됐어요.");
       }
       await initializeCatalog();
       if (db && !$demo) {
@@ -111,7 +112,6 @@
 </header>
 {#if $navigating}<div class="progress" role="status">이동 중…</div>{/if}
 <main class="wrap" id="main" tabindex="-1">
-  {#if withdrawalNotice}<p role="status">{withdrawalNotice}</p>{/if}
   {#if ready && $demo && db}<p class="setupnotice">
       운영 DB 준비 중 · 지금은 예시 리뷰를 읽을 수 있습니다.
     </p>{/if}
@@ -123,6 +123,7 @@
       아카이브를 불러오는 중…
     </p>{:else}<slot />{/if}
 </main>
+<Toaster />
 <footer class="wrap">
   <span><Icon name="notebook" /> 세션노트</span><small
     >{$demo

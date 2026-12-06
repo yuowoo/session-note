@@ -87,12 +87,13 @@
         sections,
         tags,
       });
+      let savedId: unknown;
       if (asGuest) {
-        const saved = await rpc<number | null>("guest_save_review", { ...args, pw: review ? guestPassword : password });
+        const saved = savedId = await rpc<number | null>("guest_save_review", { ...args, pw: review ? guestPassword : password });
         // null은 비밀번호 오류·글 없음. 요청 제한은 예외로 와서 아래 catch에서 다른 문구로 안내합니다.
         if (saved == null) { error = guestDenied; return; }
-      } else await rpc("save_titled_review", args);
-      dispatch("saved");
+      } else savedId = await rpc("save_titled_review", args);
+      dispatch("saved", typeof savedId === "number" ? savedId : review?.id ?? null);
       await refreshCards();
     } catch (e) {
       error = friendly(e);

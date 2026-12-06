@@ -3,6 +3,7 @@
   import type { RealtimeChannel } from "@supabase/supabase-js";
   import { db, profile, rpc, friendly } from "./api";
   import { date, type Message } from "./model";
+  import { toast } from "./toast";
   import Icon from "./Icon.svelte";
   export let sid: number;
   let rows: Message[] | null = null,
@@ -94,7 +95,7 @@
     ><button
       class="primary fit"
       disabled={busy}
-      on:click={() => run(() => rpc("room_join", { s: sid, agree: true }))}
+      on:click={() => run(async () => { await rpc("room_join", { s: sid, agree: true }); toast("완주자 커뮤니티에 들어왔어요."); })}
       >완주했습니다 · 동의하고 입장</button
     >
   {:else}
@@ -102,6 +103,7 @@
         run(async () => {
           await rpc("room_post", { s: sid, content: body, category_in: category });
           body = "";
+          toast(picked.label + "에 등록했어요.");
           if (filter && filter !== category) filter = "";
         })}>
       <div class="segmented" role="group" aria-label="말머리">
@@ -130,7 +132,7 @@
           <small class="muted">{date(m.created_at)}</small>
           <span class="room-post-tools">
             {#if m.owned}<button type="button" class="textbutton" disabled={busy}
-                on:click={() => { if (confirm("메시지를 삭제할까요?")) run(() => rpc("room_delete", { m: m.id })); }}>삭제</button>
+                on:click={() => { if (confirm("메시지를 삭제할까요?")) run(async () => { await rpc("room_delete", { m: m.id }); toast("메시지를 삭제했어요."); }); }}>삭제</button>
             {:else}<button type="button" class="textbutton" on:click={() => (reportId = reportId === m.id ? 0 : m.id)}>신고</button>{/if}
           </span>
         </div>
@@ -141,6 +143,7 @@
                 await rpc("report_item", { m: m.id, r: null, reason_in: reason });
                 reportId = 0;
                 reason = "";
+                toast("신고가 접수됐어요.");
               })}>
             <input required maxlength="500" aria-label="신고 사유" placeholder="신고 사유" bind:value={reason} />
             <button disabled={busy}>신고 접수</button>

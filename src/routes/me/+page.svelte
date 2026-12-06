@@ -20,13 +20,14 @@
   } from "$lib/api";
   import { reviewRole, date, openReviewKey, type Review, type Card } from "$lib/model";
   import { pendingWithdrawal } from "$lib/withdrawal";
+  import { toast } from "$lib/toast";
   const tabs = ["내 리뷰", "좋아요", "내 키워드", "계정"] as const;
   type Tab = typeof tabs[number];
   let tab: Tab = "내 리뷰";
   // Returning from the withdrawal re-login lands here; its dialog lives in the account tab.
   onMount(() => { if (pendingWithdrawal()) tab = "계정"; });
 
-  let nick = "", nickMsg = "", nickErr = "", logoutErr = "", busy = false;
+  let nick = "", nickErr = "", logoutErr = "", busy = false;
   $: nick = $profile?.nickname ?? "";
 
   // My reviews, with the real titles of my own spoiler reviews fetched on demand.
@@ -64,11 +65,11 @@
   $: likedCards = (liked ?? []).map(id => cardOf(id, $cards)).filter((c): c is Card => !!c);
 
   async function saveNick() {
-    busy = true; nickErr = ""; nickMsg = "";
+    busy = true; nickErr = "";
     try {
       await rpc("profile_save", { nick });
       await loadProfile();
-      nickMsg = "닉네임을 저장했어요.";
+      toast("닉네임을 저장했어요.");
     } catch (e) { nickErr = friendly(e); } finally { busy = false; }
   }
   async function logout() {
@@ -79,6 +80,7 @@
       session.set(null);
       profile.set(null);
       await goto("#/");
+      toast("로그아웃했어요.");
     } catch (e) { logoutErr = friendly(e); } finally { busy = false; }
   }
 </script>
@@ -162,7 +164,7 @@
       <form class="inlineform" on:submit|preventDefault={saveNick}>
         <label>닉네임<input required maxlength="30" bind:value={nick} /></label><button disabled={busy}>저장</button>
       </form>
-      {#if nickErr}<p role="alert">{nickErr}</p>{:else if nickMsg}<p role="status">{nickMsg}</p>{/if}
+      {#if nickErr}<p role="alert">{nickErr}</p>{/if}
       <div class="account-row">
         <button class="fit" disabled={busy} on:click={logout}>로그아웃</button>
         {#if logoutErr}<span role="alert">{logoutErr}</span>{/if}

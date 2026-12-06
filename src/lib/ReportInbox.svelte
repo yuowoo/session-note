@@ -4,6 +4,7 @@
   import { date } from "./model";
   import ContentDetail from "./ContentDetail.svelte";
   import CommentTools from "./CommentTools.svelte";
+  import { toast } from "./toast";
   type Report = { id: number; rid: number | null; mid: number | null; reason: string; created_at: string };
   type Status = "pending" | "edit" | "hide" | "restore" | "purge" | "dismiss";
   type CommentRow = { cid: number; nickname: string | null; body: string | null; admin_hidden: boolean | null; pending: boolean;
@@ -14,7 +15,7 @@
   const statusNames: Record<Status, string> = { pending: "접수", edit: "수정", hide: "소프트 삭제", restore: "복구", purge: "영구 삭제", dismiss: "기각" };
   // Reports on reviews, community posts and comments arrive from two RPCs; they are shown as one list.
   const dispatch = createEventDispatcher<{ count: number; changed: void }>();
-  let entries: Entry[] = [], history: CommentRow[] = [], open = "", loading = true, error = "", notice = "";
+  let entries: Entry[] = [], history: CommentRow[] = [], open = "", loading = true, error = "";
   function group(reports: Report[], kind: "review" | "message", pick: (r: Report) => number | null): Entry[] {
     const byId = new Map<number, Entry>();
     for (const r of reports) {
@@ -48,7 +49,7 @@
     finally { loading = false; }
   }
   async function changed(message = "처리했어요.") {
-    notice = message;
+    toast(message);
     open = "";
     await load();
     dispatch("changed");
@@ -57,7 +58,6 @@
 </script>
 <section class="panel stack report-inbox">
   <h2>받은 신고</h2>
-  {#if notice}<p role="status">{notice}</p>{/if}
   {#if error}<p role="alert">{error} <button on:click={load}>다시 불러오기</button></p>
   {:else if loading && !entries.length}<p role="status">불러오는 중…</p>
   {:else}
