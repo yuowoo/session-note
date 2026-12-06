@@ -19,6 +19,12 @@
   }
   /** Reloads the current page of the list, e.g. when the tab is shown again. */
   export function refresh() { notice = ""; return list(false); }
+  const placeholders: Record<Kind, string> = {
+    scenario: "시나리오 번호 또는 제목",
+    review: "리뷰 번호, 제목 또는 내용",
+    comment: "댓글 번호 또는 내용",
+    message: "글 번호 또는 내용",
+  };
   async function changed(message: string) {
     notice = message;
     await list(false);
@@ -30,17 +36,20 @@
   <h2>콘텐츠 관리</h2>
   <div class="segmented" role="group" aria-label="콘텐츠 종류">{#each kinds as k}<button type="button" aria-pressed={kind === k}
     on:click={() => { kind = k; query = ""; notice = ""; list(); }}>{kindLabels[k]}</button>{/each}</div>
-  <form class="actions" on:submit|preventDefault={() => list()}><input aria-label="콘텐츠 검색" placeholder="번호 또는 키워드" bind:value={query}><button>검색</button></form>
-  {#if notice}<p role="status">{notice}</p>{/if}
+  <form class="content-search" on:submit|preventDefault={() => list()}><input type="search" aria-label="콘텐츠 검색" placeholder={placeholders[kind]} bind:value={query}><button>검색</button></form>
+  {#if notice}<p role="status" class="content-notice">{notice}</p>{/if}
   {#if loading}<p role="status">불러오는 중…</p>{:else}
-    {#each rows as row (row.id)}<article class="moderation-record">
+    <div class="content-list">
+    {#each rows as row (row.id)}<article class="content-row" class:open={selected === row.id}>
       <button class="manage-item" aria-expanded={selected === row.id} on:click={() => (selected = selected === row.id ? 0 : row.id)}>
-        <small>#{row.id}{row.hidden ? " · 소프트 삭제됨" : ""}{kind !== "scenario" ? " · " + row.context : ""}</small>
-        <strong>{row.label}</strong></button>
-      {#if selected === row.id}{#key row.id}<ContentDetail {kind} id={row.id}
-        on:scenario={e => dispatch("scenario", e.detail)} on:changed={e => changed(e.detail)} />{/key}{/if}
-    </article>{:else}<p>해당하는 콘텐츠가 없습니다.</p>{/each}
-    {#if more || pages.length > 1}<div class="actions"><button disabled={pages.length === 1} on:click={() => { pages = pages.slice(0, -1); list(false); }}>이전</button>
+        <span class="manage-line"><span class="manage-id">#{row.id}</span>{#if row.hidden}<span class="manage-hidden">숨김</span>{/if}<strong>{row.label}</strong></span>
+        {#if kind !== "scenario" && row.context}<small class="manage-context">{row.context}</small>{/if}
+        <span class="manage-chevron" aria-hidden="true">{selected === row.id ? "▴" : "▾"}</span></button>
+      {#if selected === row.id}<div class="content-detail">{#key row.id}<ContentDetail {kind} id={row.id}
+        on:scenario={e => dispatch("scenario", e.detail)} on:changed={e => changed(e.detail)} />{/key}</div>{/if}
+    </article>{:else}<p class="muted">해당하는 콘텐츠가 없어요.</p>{/each}
+    </div>
+    {#if more || pages.length > 1}<div class="content-pages"><button disabled={pages.length === 1} on:click={() => { pages = pages.slice(0, -1); list(false); }}>이전</button>
       <button disabled={!more} on:click={() => { pages = [...pages, rows[rows.length - 1].id]; list(false); }}>다음</button></div>{/if}
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
