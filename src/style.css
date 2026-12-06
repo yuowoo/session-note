@@ -149,25 +149,37 @@ main {
 }
 .hero {
   display: grid;
-  grid-template-columns: 46% 54%;
+  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  align-items: center;
   background: #eeecdf;
   border: 1px solid #d8d7c9;
   border-radius: 10px;
   overflow: hidden;
-  min-height: 295px;
-}
-.hero-intro {
-  white-space: pre-wrap;
 }
 .hero-copy {
-  padding: 2.4rem clamp(1.5rem, 3.7vw, 3.3rem);
+  display: grid;
+  padding: clamp(1.25rem, 3vw, 2.75rem);
+}
+.hero-panel {
+  grid-area: 1 / 1;
   align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.hero-art {
-  background-size: cover;
-  background-position: 62% center;
-  min-height: 200px;
+/* All three panels size the same row so switching works never shifts the controls. */
+.hero-panel.inactive { visibility: hidden; }
+.hero .kicker { flex-wrap: wrap; }
+.hero .kicker small, .hero-translation, .hero-likes { color: var(--muted); }
+.hero .kicker small { letter-spacing: normal; font-weight: 500; }
+.hero-intro, .hero h1, .hero-translation {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
+.hero .hero-intro { margin: .6rem 0 0; white-space: pre-line; }
+.hero-art { position: relative; width: 100%; aspect-ratio: 2 / 1; background: var(--paper); }
+.hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .kicker {
   gap: 0.5rem;
   letter-spacing: 0.15em;
@@ -214,28 +226,33 @@ h3 {
   gap: 1.2rem;
   margin-top: 1.35rem;
 }
-.slides {
-  display: flex;
-  gap: 0;
+.hero-likes { display: inline-flex; align-items: center; gap: .35rem; }
+.hero-actions { flex-wrap: wrap; }
+.hero-ranks {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
 }
-.slides button {
-  height: 24px;
-  width: 19px;
-  background: transparent;
+.hero-ranks button {
+  min-width: 0;
+  min-height: 44px;
   border: 0;
-  padding: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: clamp(.3rem, 1.6vw, 1rem);
+  white-space: nowrap;
 }
-.slides button:before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  background: #acafa1;
-  border-radius: 6px;
+.hero-ranks button[aria-pressed="true"] {
+  color: var(--accent);
+  border-bottom-color: currentColor;
+  font-weight: 700;
 }
-.slides .selected:before {
-  width: 16px;
-  background: var(--accent);
-}
+.hero-ranks button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.rank-title { overflow: hidden; text-overflow: ellipsis; }
 .sectionhead,
 .browse,
 .countline,
@@ -645,12 +662,6 @@ h4 {
   .cardgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .hero {
-    grid-template-columns: 48% 52%;
-  }
-  .hero-copy {
-    padding: 1.7rem;
-  }
   .stats {
     grid-template-columns: 1fr 1.2fr;
   }
@@ -679,24 +690,9 @@ h4 {
   .account {
     padding: 0.4rem;
   }
-  .hero {
-    display: flex;
-    flex-direction: column-reverse;
-  }
-  .hero-art {
-    min-height: 155px;
-    background-position: center 45%;
-  }
-  .hero-copy {
-    padding: 1.45rem;
-    width: 100%;
-  }
-  .hero h1 {
-    font-size: 2.1rem;
-  }
-  .hero p {
-    margin-bottom: 0.5rem;
-  }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-art { grid-row: 1; }
+  .hero h1 { font-size: 2.1rem; }
   .sectionhead {
     align-items: stretch;
     flex-wrap: wrap;
@@ -776,8 +772,6 @@ h4 {
   font-size: 0.88rem;
 }
 
-.hero-art { position: relative; }
-.hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% center; }
 .cover-preview img { width: min(100%, 20rem); max-height: 14rem; object-fit: contain; }
 
 html { scrollbar-gutter: stable; }

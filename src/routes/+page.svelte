@@ -34,27 +34,35 @@
   }
 </script>
 
-{#if featured}<section class="hero" aria-label="추천 시나리오">
+{#if featured}
+  <section class="hero" aria-label="아카이브 셀렉션">
     <div class="hero-copy">
-      <div class="kicker"><Icon name="spark" size={15} /> 아카이브 셀렉션</div>
-      <h1>{featured.title}</h1>
-      <p class="hero-intro">{featured.intro}</p>
-      <div class="hero-actions">
-        <a class="button primary" href={"#/scenario/" + featured.id}
-          ><Icon name="book" size={17} />시나리오 살펴보기</a
-        >
-        <div class="slides">
-          {#each selection as c, i}<button
-              class:selected={featured.id === c.id}
-              aria-label={c.title + " 추천 보기"}
-              aria-pressed={featured.id === c.id}
-              on:click={() => (idx = i)}
-            ></button>{/each}
+      {#each selection as card (card.id)}
+        {@const description = card.catchphrase?.trim() || card.intro?.trim()}
+        <div class="hero-panel" class:inactive={featured.id !== card.id} inert={featured.id !== card.id}>
+          <div class="kicker"><Icon name="spark" size={15} /> 아카이브 셀렉션 <small>좋아요 TOP 3</small></div>
+          <h1>{card.title}</h1>
+          {#if card.translation?.trim()}<div class="hero-translation">{card.translation}</div>{/if}
+          {#if description}<p class="hero-intro">{description}</p>{/if}
+          <div class="hero-actions">
+            <a class="button primary" href={"#/scenario/" + card.id}><Icon name="book" size={17} />시나리오 살펴보기</a>
+            <span class="hero-likes" aria-label={"좋아요 " + (card.scenario_likes ?? 0) + "개"}><Icon name="heart" size={16}/>{card.scenario_likes ?? 0}</span>
+          </div>
         </div>
-      </div>
+      {/each}
     </div>
     <div class="hero-art"><Cover card={featured} alt={featured.title + " 대표 이미지"} /></div>
-  </section>{/if}
+    {#if selection.length > 1}
+      <div class="hero-ranks" role="group" aria-label="순위별 시나리오 선택">
+        {#each selection as card, i (card.id)}
+          <button type="button" aria-pressed={featured.id === card.id} on:click={() => (idx = i)}>
+            <span>{i + 1}위</span><span class="rank-title">{card.translation?.trim() || card.title}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </section>
+{/if}
 <section>
   <div class="sectionhead">
     <div>
