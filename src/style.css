@@ -1150,3 +1150,33 @@ html { scrollbar-gutter: stable; }
 .purge-button { color: #a3321f; }
 .purge-button:hover:not(:disabled) { border-color: #a3321f; }
 #content-manager > .segmented { align-self: flex-start; }
+
+/* Completer room: category picker, filter toolbar with an icon refresh, and posts with category chips. */
+.room-composer { display: grid; gap: .5rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: #fffdf9; }
+.room-composer .segmented { justify-self: start; }
+.room-composer textarea { width: 100%; }
+.room-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.room-toolbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.room-toolbar .segmented { margin-right: auto; }
+.room-live { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; }
+.room-live::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #c9c4b8; }
+.room-live.on::before { background: #3f8a5a; }
+.icon-button { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; }
+.room-list { display: grid; border-top: 1px solid var(--line); }
+.room-post { padding: .8rem .25rem; border-bottom: 1px solid var(--line); }
+.room-byline { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .55rem; }
+.room-chip { padding: .05rem .55rem; border-radius: 30px; font-size: .72rem; font-weight: 700; background: #ece6dc; color: var(--muted); }
+.room-chip[data-category="tip"] { background: #e4ebe2; color: #34463d; }
+.room-chip[data-category="info"] { background: #f6efe6; color: var(--accent); }
+.room-post-tools { margin-left: auto; display: flex; gap: .25rem; }
+.room-post-tools .textbutton { font-size: .8rem; }
+.room-post .body { margin: .35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.room-post .body a { color: var(--accent); text-decoration: underline; }
+.room-report { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+.room-report input { flex: 1; min-width: 12rem; }
+
+/* Member nickname in the review form: shown, not editable. */
+.fixed-nick { display: grid; gap: .3rem; min-width: 0; }
+.fixed-nick > span { font-size: inherit; }
+.fixed-nick output { display: flex; align-items: center; min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: #f3efe7; font-weight: 700; overflow-wrap: anywhere; }
+.fixed-nick small a { color: var(--accent); }
