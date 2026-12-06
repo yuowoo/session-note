@@ -4,10 +4,9 @@
 </script>
 
 <script lang="ts">
-  import ScenarioMeta from "$lib/ScenarioMeta.svelte";
   import Cover from "$lib/Cover.svelte";
   import ScenarioBadges from "$lib/ScenarioBadges.svelte";
-  import ScenarioTags from "$lib/ScenarioTags.svelte";
+  import ScenarioCard from "$lib/ScenarioCard.svelte";
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
   import { fitText } from "$lib/fit-text";
@@ -187,22 +186,7 @@
     >
   </div>
   <div class="cardgrid">
-    {#each rows as c}<a class="card" href={"#/scenario/" + c.id}
-        ><div class="thumb">
-          <Cover card={c} />
-          <ScenarioBadges rule={c.system_name} score={c.rating}
-            voters={c.rating_count ?? (c.rating == null ? 0 : c.review_count)} onCover/>
-        </div>
-        <div class="cardbody">
-          <div class="card-titles">
-            <h3>{c.title}</h3>
-            {#if c.translation?.trim()}<span>{c.translation}</span>{/if}
-          </div>
-          {#if c.catchphrase?.trim()}<p class="card-catchphrase">{c.catchphrase}</p>{/if}
-          <ScenarioMeta card={c}/>
-          {#if c.tags.length}<div class="cardfoot"><ScenarioTags tags={c.tags} limit={3}/></div>{/if}
-        </div></a
-      >{/each}
+    {#each rows as c (c.id)}<ScenarioCard card={c} />{/each}
   </div>
   {#if !rows.length}<div class="empty">
       조건에 맞는 시나리오가 없습니다. <button on:click={reset}
