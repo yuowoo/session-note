@@ -12,7 +12,6 @@
     cards,
     demo,
     reviews,
-    revealReview,
     client,
     rpc,
     loadProfile,
@@ -30,19 +29,16 @@
   let nick = "", nickErr = "", logoutErr = "", busy = false;
   $: nick = $profile?.nickname ?? "";
 
-  // My reviews, with the real titles of my own spoiler reviews fetched on demand.
-  let mine: Review[] | null = null, mineErr = "", titles: Record<number, string> = {}, sort: "new" | "rating" = "new";
+  import { reviewPreview } from "$lib/markdown";
+  let mine: Review[] | null = null, mineErr = "", sort: "new" | "rating" = "new";
   let task: Promise<Review[]>;
   $: task = $session ? reviews(null, true) : Promise.resolve([]);
   $: track(task);
   function track(t: Promise<Review[]>) {
     mine = null; mineErr = "";
-    t.then(async rows => {
+    t.then(rows => {
       if (t !== task) return;
       mine = rows;
-      const hidden = rows.filter(r => r.spoiler && !r.title);
-      const opened = await Promise.all(hidden.map(r => revealReview(r.id).then(x => [r.id, x.title] as const).catch(() => null)));
-      if (t === task) titles = Object.fromEntries(opened.filter((x): x is readonly [number, string] => !!x));
     }, e => { if (t === task) mineErr = friendly(e); });
   }
   $: sorted = [...(mine ?? [])].sort((a, b) => sort === "rating"
@@ -136,7 +132,7 @@
             <span class="my-review-scenario">{card?.title ?? "숨겨진 시나리오"}</span>
             <small class="muted">{reviewRole(r.role, r.ho)} · {date(r.created_at)}</small>
             <Stars score={r.rating} />
-            <p class="my-review-title">{r.title || titles[r.id] || (r.spoiler ? "스포일러 리뷰" : "제목 없음")}{#if r.spoiler}<span class="spoiler-chip">스포일러</span>{/if}</p>
+            <p class="my-review-title">{reviewPreview(r)}</p>
             <div class="actions">
               <button type="button" class="pill" on:click={() => openReview(r, false)}>리뷰 보기</button>
               <button type="button" class="pill" on:click={() => openReview(r, true)}>수정</button>

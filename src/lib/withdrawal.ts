@@ -1,5 +1,5 @@
 export const pendingKey = "session-note-withdrawal";
-type Pending = { ticket: string; owner: string };
+type Pending = { ticket: string; owner: string; nick?: string };
 export function pendingWithdrawal(): Pending | null {
   try {
     const p = JSON.parse(sessionStorage.getItem(pendingKey) ?? "null");

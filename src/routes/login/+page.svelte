@@ -107,8 +107,8 @@
   {#if $demo}<p class="notice">
       공개 견본 모드입니다. Supabase 연결 후 계정 기능을 사용할 수 있어요.
     </p>{/if}
-  <button class="primary" disabled={busy || $demo} on:click={()=>socialLogin("google")}>Google로 계속하기</button>
-  {#if naverEnabled}<button disabled={busy || $demo} on:click={()=>socialLogin("custom:naver")}>네이버로 계속하기</button>{/if}
+  <button class="social google" disabled={busy || $demo} on:click={()=>socialLogin("google")}><img src="/login/google.png" alt="" />Google로 계속하기</button>
+  {#if naverEnabled}<button class="social naver" disabled={busy || $demo} on:click={()=>socialLogin("custom:naver")}><img src="/login/naver.png" alt="" />네이버로 계속하기</button>{/if}
   {#if mode!=="로그인"}<p class="notice">현재 기본 발송 서비스는 프로젝트 팀 주소로만 인증 메일을 보내며, 프로젝트 전체에서 시간당 2통까지 발송할 수 있어요. 일반 사용자는 위의 소셜 로그인 버튼을 이용해 주세요.</p>{/if}
   <form class="stack" on:submit|preventDefault={submit}>
     <label
@@ -159,3 +159,11 @@
     >
   </form>
 </section>
+
+<style>
+  .social { display: flex; align-items: center; justify-content: center; gap: .65rem; min-height: 46px; font-weight: 600; }
+  .social img { width: 22px; height: 22px; object-fit: contain; }
+  .google { background: white; color: #1f1f1f; border-color: #747775; }
+  .naver { background: #03a94d; color: #fff; border-color: #03a94d; }
+  .naver img { width: 32px; height: 32px; }
+</style>

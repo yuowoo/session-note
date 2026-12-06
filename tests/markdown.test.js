@@ -239,3 +239,11 @@ test("스포일러 블록만 있는 본문과 블록 상한", () => {
   const eleven = Array.from({ length: 11 }, () => ({ title: "", body: "x" }));
   assert.match(draftProblem({ title: "t", body: "공개", sections: eleven }), /스포일러 블록은 10개까지/);
 });
+
+test("마이페이지 미리보기는 공개 첫 줄만 표시하고 스포일러를 숨긴다", async () => {
+  const {reviewPreview} = await import("../src/lib/markdown.ts");
+  const review = {title:"", body:"[[spoiler]]\n\n**공개 첫 줄**\n둘째 줄",spoiler:false};
+  assert.equal(reviewPreview(review),"공개 첫 줄");
+  assert.equal(reviewPreview({...review,title:"제목"}),"제목");
+  assert.equal(reviewPreview({...review,title:"숨긴 제목",spoiler:true}),"스포일러 리뷰");
+});

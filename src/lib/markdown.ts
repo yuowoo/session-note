@@ -153,3 +153,14 @@ export function layoutReview(body: string, sectionCount: number): ReviewPart[] {
   return parts;
 }
 
+
+export function reviewPreview(review: { spoiler: boolean; title: string | null; body: string | null }) {
+  if (review.spoiler) return "스포일러 리뷰";
+  if (review.title?.trim()) return review.title.trim();
+  const textOf = (node: MdNode): string => node.t === "text" ? node.v : "c" in node ? node.c.map(textOf).join("") : "";
+  for (const line of withoutMarkers(review.body ?? "").split("\n")) {
+    const text = parseMarkdown(line).map(textOf).join("").trim();
+    if (text) return text;
+  }
+  return "리뷰 보기";
+}

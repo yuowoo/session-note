@@ -1089,7 +1089,7 @@ for (const provider of ["google", "custom:naver"]) {
   });
 }
 
-test("소셜 로그인이 없는 회원은 같은 세션에서 닉네임을 다시 입력해 탈퇴", async () => {
+test("소셜 로그인이 없는 회원은 새 비밀번호 인증 세션에서 닉네임을 확인해 탈퇴", async () => {
   await db.exec("reset role; begin");
   try {
     const user = crypto.randomUUID(), sid = crypto.randomUUID(), other = crypto.randomUUID();
@@ -1100,12 +1100,18 @@ test("소셜 로그인이 없는 회원은 같은 세션에서 닉네임을 다�
     const r = await value("select public.save_titled_review(1,null,'닉네임 탈퇴','PL','남는 제목','본문',false,'{\"overall\":4}','{1}',null,'{}','{}')");
     const ticket = await value("select public.begin_withdrawal()");
     const sql = "select public.finish_withdrawal_by_nickname($1,$2)", finish = nick => value(sql, [ticket, nick]);
-    await fails(sql, [ticket, "다른 이름"], /일치/);
+    await fails(sql, [ticket, "닉네임 탈퇴"], /비밀번호/);
     await login(user, "password", other);
-    await fails(sql, [ticket, "닉네임 탈퇴"], /만료/);
+    await fails(sql, [ticket, "닉네임 탈퇴"], /비밀번호/);
     await login(user, "oauth", sid);
     await fails(sql, [ticket, "닉네임 탈퇴"], /소셜/);
-    await login(user, "password", sid);
+    const fresh = crypto.randomUUID();
+    await db.exec("reset role");
+    await exec("insert into auth.sessions(id,user_id) values($1,$2)", [fresh,user]);
+    await login(user, "password", fresh, 3600);
+    await fails(sql, [ticket, "닉네임 탈퇴"], /비밀번호/);
+    await login(user, "password", fresh);
+    await fails(sql, [ticket, "다른 이름"], /일치/);
     await finish("  닉네임 탈퇴 ");
     await finish("닉네임 탈퇴"); // lost-response retry
     assert.equal(await value("select public.withdrawal_completed($1)", [ticket]), true);

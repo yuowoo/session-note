@@ -14,7 +14,7 @@
       finally { busy = false; }
     }
     sessionStorage.removeItem(pendingKey);
-    pending = null;
+    password = ""; pending = null;
     error = "";
     dialog.close();
   }
@@ -37,30 +37,32 @@
       if (authError) throw authError;
     } catch(e) { sessionStorage.removeItem(pendingKey); error = friendly(e); busy = false; }
   }
-  // Accounts with no Google or Naver login confirm by typing their nickname instead of logging in again.
+  let password = "";
   let nickInput = "";
   $: nickOk = !!$profile && nickInput.trim().toLowerCase() === $profile.nickname.trim().toLowerCase();
-  async function finishByNickname() {
-    if (!nickOk || busy) return;
+  async function authenticatePassword() {
+    const user = $session?.user;
+    if (!user?.email || !nickOk || !password || busy) return;
     busy = true; error = "";
     let ticket = "";
     try {
       ticket = await rpc<string>("begin_withdrawal");
-      sessionStorage.setItem(pendingKey, JSON.stringify({ticket, owner: $session?.user.id}));
-      try { await rpc("finish_withdrawal_by_nickname", { ticket, nick: nickInput }); }
-      catch(e) { if (!await completed(ticket)) throw e; }
-      location.replace(location.origin + "/");
+      const result = await client().auth.signInWithPassword({email: user.email, password});
+      if (result.error) throw result.error;
+      if (result.data.user.id !== user.id) throw Error("처음 요청한 계정과 달라요.");
+      pending = {ticket, owner: user.id, nick: nickInput.trim()};
+      sessionStorage.setItem(pendingKey, JSON.stringify(pending));
     } catch(e) {
-      sessionStorage.removeItem(pendingKey);
       if (ticket) await rpc("cancel_withdrawal", {ticket}).catch(() => {});
-      error = friendly(e); busy = false;
-    }
+      error = friendly(e);
+    } finally { password = ""; busy = false; }
   }
   async function finish() {
     if (!pending || pending.owner !== $session?.user.id || busy) return;
     busy = true; error = "";
     try {
-      try { await rpc("finish_withdrawal", { ticket: pending.ticket }); }
+      try { if (pending.nick) await rpc("finish_withdrawal_by_nickname", {ticket: pending.ticket, nick:pending.nick});
+        else await rpc("finish_withdrawal", { ticket: pending.ticket }); }
       catch(e) { if (!await completed(pending.ticket)) throw e; }
       // Layout reconciles the receipt before reading the old local session.
       location.replace(location.origin + "/");
@@ -70,7 +72,7 @@
 <section class="stack withdraw-section">
   <h3>회원 탈퇴</h3>
   <p class="muted">탈퇴해도 남긴 리뷰와 댓글은 ‘탈퇴한 사용자’로 남아요. 자세한 내용은 다음 화면에서 확인할 수 있어요.</p>
-  <button class="fit" on:click={() => { nickInput = ""; error = ""; dialog.showModal(); }}>회원 탈퇴</button>
+  <button class="fit" on:click={() => { nickInput = ""; password = ""; error = ""; dialog.showModal(); }}>회원 탈퇴</button>
 </section>
 <dialog bind:this={dialog} aria-labelledby="withdraw-title" on:cancel={e => { e.preventDefault(); if (!busy) cancel(); }}>
   <div class="stack">
@@ -78,14 +80,16 @@
     <p>계정과 프로필, 누른 좋아요, 완주자 방 입장 권한이 삭제됩니다. Google·네이버 계정은 계속 사용할 수 있어요.</p>
     <p>남겨 둔 리뷰·댓글·대댓글과 완주자 방 글은 ‘탈퇴한 사용자’로 표시됩니다. 별점과 태그도 남으며, 재가입해도 이전 글을 수정하거나 삭제할 수 없어요. 직접 지우고 싶은 글이 있다면 취소하고 먼저 정리해 주세요.</p>
     {#if !pending && !providers.length && $profile}<label><span>확인을 위해 닉네임 <b>{$profile.nickname}</b>을(를) 입력해 주세요</span>
-      <input autocomplete="off" bind:value={nickInput} on:keydown={e => { if (e.key === "Enter") finishByNickname(); }} /></label>{/if}
+      <input autocomplete="off" bind:value={nickInput} /></label>
+      <label>현재 비밀번호<input type="password" autocomplete="current-password" bind:value={password}
+        on:keydown={e => { if (e.key === "Enter") authenticatePassword(); }} /></label>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
     <div class="actions">
       <button disabled={busy} on:click={cancel}>취소</button>
       {#if pending}
         <button class="primary" disabled={busy || pending.owner !== $session?.user.id} on:click={finish}>{busy ? "처리 중…" : "확인하고 회원 탈퇴"}</button>
       {:else if !providers.length}
-        <button class="danger" disabled={busy || !nickOk} on:click={finishByNickname}>{busy ? "처리 중…" : "회원 탈퇴"}</button>
+        <button class="danger" disabled={busy || !nickOk || !password} on:click={authenticatePassword}>{busy ? "확인 중…" : "비밀번호 확인"}</button>
       {:else}
         {#each providers as p}<button disabled={busy} on:click={() => authenticate(p)}>{p === "google" ? "Google" : "네이버"}로 본인 확인</button>{/each}
       {/if}
