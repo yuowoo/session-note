@@ -35,7 +35,7 @@
 </dialog>
 
 <style>
-  dialog { color: var(--ink); width: min(26rem, calc(100% - 2rem)); border: 1px solid var(--line); border-radius: .65rem; padding: 1.25rem; background: #fffefa; }
-  dialog::backdrop { background: #23282066; }
+  dialog { color: var(--ink); width: min(26rem, calc(100% - 2rem)); border: 1px solid var(--line); border-radius: .65rem; padding: 1.25rem; background: var(--surface); }
+  dialog::backdrop { background: #28263a66; }
   h3 { margin: 0; }
 </style>

@@ -16,7 +16,7 @@
   .badge {
     display: inline-flex; align-items: center; gap: .3rem; max-width: 100%;
     padding: .2rem .45rem; border: 1px solid #ffffff80; border-radius: 4px;
-    background: #fcfaf0ed; color: #354137; font-size: .76rem; font-weight: 700;
+    background: #fffeffed; color: var(--ink); font-size: .76rem; font-weight: 700;
   }
   .rule { justify-self: start; min-width: 0; overflow-wrap: anywhere; }
   /* Off the cover (detail page) the rule reads like the site's section kickers instead of a sticker. */

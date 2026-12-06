@@ -41,7 +41,7 @@
   .review-summary { display: flex; align-items: center; gap: .35rem; }
   .related-link { display: flex; align-items: baseline; gap: .35rem; max-width: 100%; overflow-wrap: anywhere; }
   .related-link :global(svg) { align-self: flex-start; margin-top: .15em; }
-  .related-link a { color: #205fa4; text-decoration: underline; }
+  .related-link a { color: var(--accent); text-decoration: underline; }
   .scenario-meta span { min-width: 0; overflow-wrap: anywhere; }
   .scenario-meta :global(svg) { flex-shrink: 0; }
 </style>

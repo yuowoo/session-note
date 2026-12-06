@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "$lib/Skeleton.svelte";
   import TagManager from "$lib/TagManager.svelte";
   import WithdrawAccount from "$lib/WithdrawAccount.svelte";
   import ScenarioCard from "$lib/ScenarioCard.svelte";
@@ -160,7 +161,7 @@
   <div hidden={tab !== "알림"}>
     {#if noticesErr}<p role="alert">{noticesErr}</p>{/if}
     {#if $demo}<div class="panel empty-state"><p>데모 모드에서는 알림을 받을 수 없어요.</p></div>
-    {:else if !notices}<p role="status">알림을 불러오는 중…</p>
+    {:else if !notices}<Skeleton lines={3} label="알림을 불러오는 중" />
     {:else}
       {#each notices as n (n.kind + n.id)}{#if n.kind === "inquiry_answer"}<article class="notice" class:unread={n.unread}>
         <span class="notice-head"><Icon name="comment" size={15} /><strong>{noticeText(n)}</strong>{#if n.unread}<span class="notice-new">새 알림</span>{/if}</span>
@@ -190,7 +191,7 @@
     </div>
     {#if kind !== "review"}
       {#if activityErr}<p role="alert">{activityErr}</p>
-      {:else if !activity}<p role="status">불러오는 중…</p>
+      {:else if !activity}<Skeleton lines={3} />
       {:else if kind === "comment"}
         {#each activity.comments as c (c.id)}<article class="my-activity">
           <div class="my-activity-head"><span class="my-review-scenario">{c.scenario}</span>{#if c.reply}<span class="room-chip">답글</span>{/if}</div>
@@ -207,7 +208,7 @@
         </article>{:else}<div class="panel empty-state"><p>완주자 커뮤니티에 쓴 글이 여기에 모여요.</p></div>{/each}
       {/if}
     {:else if mineErr}<p role="alert">{mineErr}</p>
-    {:else if !mine}<p role="status">리뷰를 불러오는 중…</p>
+    {:else if !mine}<Skeleton lines={3} label="리뷰를 불러오는 중" />
     {:else if !mine.length}<div class="panel empty-state">
         <p>시나리오 탐색에서 첫 리뷰를 남겨 보세요.</p>
         <a class="button primary pill fit" href="#/">시나리오 탐색</a>
@@ -235,7 +236,7 @@
 
   <div hidden={tab !== "좋아요"}>
     {#if likedErr}<p role="alert">{likedErr}</p>
-    {:else if !liked}<p role="status">불러오는 중…</p>
+    {:else if !liked}<Skeleton lines={3} />
     {:else if !likedCards.length}<div class="panel empty-state"><p>마음에 드는 시나리오에 좋아요를 눌러 보세요.</p>
         <a class="button primary pill fit" href="#/">시나리오 탐색</a></div>
     {:else}<div class="cardgrid">{#each likedCards as c (c.id)}<ScenarioCard card={c} />{/each}</div>{/if}

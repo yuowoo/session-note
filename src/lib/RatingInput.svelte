@@ -50,14 +50,14 @@
   .unrated { color: var(--muted); font-size: .85rem; }
   /* The overall score is the one required rating: give it a panel, bigger stars and a large number beside them. */
   .primary-rating {
-    background: #f6efe6; border-radius: 14px; padding: 1rem 1.15rem 1.1rem;
+    background: var(--accent-soft); border-radius: 14px; padding: 1rem 1.15rem 1.1rem;
   }
   .primary-rating legend { float: left; width: 100%; padding: 0; font-size: 1.15rem; font-weight: 800; }
   .primary-rating legend + small { clear: both; margin-bottom: .35rem; }
   .primary-rating .rating-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
   .primary-rating .choices { font-size: clamp(2.2rem, 9vw, 4.2rem); height: 72px; }
   .primary-rating .selection output:not(.unrated) {
-    font-family: "Noto Serif KR", Georgia, serif; font-size: clamp(1.5rem, 6vw, 2.4rem); font-weight: 800; color: var(--accent); line-height: 1;
+    font-family: var(--display); font-size: clamp(1.6rem, 6.5vw, 2.6rem); font-weight: 400; color: var(--accent); line-height: 1;
   }
   .primary-rating .unrated { font-size: .95rem; }
   .criterion-input {
@@ -94,7 +94,7 @@
     cursor: pointer;
   }
   .targets input:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--select);
     outline-offset: -2px;
   }
   .selection {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "./Skeleton.svelte";
   import { createEventDispatcher, onMount, tick } from "svelte";
   import { demo, friendly, profile, rpc } from "./api";
   import { date, type Review, type ReviewComment } from "./model";
@@ -117,7 +118,7 @@
     </form>
 {/snippet}
 <section class="review-thread" aria-label="댓글 목록">
-  {#if loading}<p role="status">댓글을 불러오는 중…</p>
+  {#if loading}<Skeleton compact lines={2} label="댓글을 불러오는 중" />
   {:else}
     {#each rows as c (c.id)}
       <article class="review-comment" id={"comment-" + c.id} class:is-reply={c.parent !== null}>

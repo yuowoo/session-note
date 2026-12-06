@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "./Skeleton.svelte";
   import { createEventDispatcher, onMount } from "svelte";
   import { rpc, friendly } from "./api";
   import type { Card } from "./model";
@@ -38,7 +39,7 @@
   <div class="segmented" role="group" aria-label="콘텐츠 종류">{#each kinds as k}<button type="button" aria-pressed={kind === k}
     on:click={() => { kind = k; query = ""; list(); }}>{kindLabels[k]}</button>{/each}</div>
   <form class="content-search" on:submit|preventDefault={() => list()}><input type="search" aria-label="콘텐츠 검색" placeholder={placeholders[kind]} bind:value={query}><button>검색</button></form>
-  {#if loading}<p role="status">불러오는 중…</p>{:else}
+  {#if loading}<Skeleton lines={3} />{:else}
     <div class="content-list">
     {#each rows as row (row.id)}<article class="content-row" class:open={selected === row.id}>
       <button class="manage-item" aria-expanded={selected === row.id} on:click={() => (selected = selected === row.id ? 0 : row.id)}>

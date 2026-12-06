@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from "./Skeleton.svelte";
   import ScenarioBadges from "$lib/ScenarioBadges.svelte";
   import { toast } from "$lib/toast";
   import ScenarioTags from "$lib/ScenarioTags.svelte";
@@ -426,4 +427,4 @@
           ? "선택한 조건에 맞는 리뷰가 없어요."
           : "첫 번째 플레이 후기를 남겨 주세요."}
       </div>{/each}
-  {/if}{:else if !err}<p role="status">시나리오를 불러오는 중…</p>{/if}
+  {/if}{:else if !err}<Skeleton media title lines={4} label="시나리오를 불러오는 중" />{/if}
