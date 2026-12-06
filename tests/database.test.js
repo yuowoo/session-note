@@ -861,3 +861,38 @@ test("인라인 스포일러 블록: 비회원 저장 후 body에는 마커만, 
   assert.equal(await value("select public.guest_remove_review($1,$2)", [g, "블록비번"]), true);
   await clearGuests();
 });
+
+test("재미로 이름을 바꿔도 기존 리뷰 수정값과 시나리오 통계가 유지된다", async () => {
+  await db.exec("reset role; begin");
+  try {
+    const actor = crypto.randomUUID();
+    await exec("insert into auth.users values ($1)", [actor]);
+    const cid = await value("select id from archive.criteria where active and label='재미'");
+    await exec("update archive.criteria set label='행동의 자유도' where id=$1", [cid]);
+    await login(actor);
+    await value("select public.profile_save('탐사자')");
+    const id = await write(null, { [cid]: 3.5 });
+    const detail = () => value("select public.scenario_detail(1)");
+    const criterion = async () => (await detail()).criteria.find(k => k.id === cid);
+    const before = await criterion();
+    await db.exec("reset role");
+    await db.exec(await readFile("supabase/migrations/021_rename_freedom_to_fun.sql", "utf8"));
+    await login(actor);
+    const after = await criterion();
+    assert.equal(after.label, "재미");
+    assert.deepEqual([after.average, after.voters], [before.average, before.voters]);
+    const reviews = await value("select public.review_list(1,true)");
+    const existing = reviews.find(r => r.id === id);
+    assert.equal(existing.points[cid], 3.5);
+    await write(id, { ...existing.points, overall: existing.rating });
+    assert.deepEqual(await criterion(), after);
+    const fresh = await write(null, { [cid]: 0.5 });
+    const unrated = await write(null, {});
+    const updated = await value("select public.review_list(1,true)");
+    assert.equal(updated.find(r => r.id === fresh).points[cid], 0.5);
+    assert.equal(updated.find(r => r.id === unrated).points[cid] ?? null, null);
+    assert.equal((await criterion()).voters, after.voters + 1);
+  } finally {
+    await db.exec("rollback; reset role");
+  }
+});

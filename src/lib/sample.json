@@ -225,8 +225,8 @@
   },
   {
     "id": 6,
-    "label": "행동의 자유도",
-    "description": "다양한 행동 선언과 문제 해결 방식의 허용 정도",
+    "label": "재미",
+    "description": "시나리오 콘텐츠의 재미, 흥미, 즐거움 요소.",
     "position": 1,
     "kp_only": false
   },
