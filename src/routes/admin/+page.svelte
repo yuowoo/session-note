@@ -5,19 +5,22 @@
   import {tick} from "svelte";
   import ContentManager from "$lib/ContentManager.svelte";
   import ReportInbox from "$lib/ReportInbox.svelte";
+  import InquiryInbox from "$lib/InquiryInbox.svelte";
   import { toast } from "$lib/toast";
+  let inquiries:InquiryInbox, inquiryCount = 0;
   let manager:ContentManager, inbox:ReportInbox, selectedCard:Card|undefined,scenarioForm:HTMLFormElement;
   import { cards, profile, rpc, refreshCards, friendly } from "$lib/api";
   import type { Card } from "$lib/model";
   type Item = { id: number; label: string; approved: boolean; kind: string };
   // One task at a time: the page opens on reports when any wait, otherwise on the scenario form.
-  const tabs = ["신고", "시나리오", "콘텐츠", "키워드"] as const;
+  const tabs = ["신고", "제보", "시나리오", "콘텐츠", "키워드"] as const;
   type Tab = typeof tabs[number];
   let tab: Tab = "시나리오", tabChosen = false, reportCount = 0;
   function show(t: Tab) {
     tab = t; tabChosen = true;
     if (t === "콘텐츠") void manager?.refresh();
     if (t === "신고") void inbox?.load();
+    if (t === "제보") void inquiries?.load();
   }
   let s = 0,
     title = "",
@@ -186,13 +189,17 @@
 </div>
 {#if !$profile?.admin}<p>관리자 로그인이 필요합니다.</p>{:else}
   <div class="page-tabs"><div class="segmented" role="group" aria-label="관리 영역">
-    {#each tabs as t}<button type="button" aria-pressed={tab === t} on:click={() => show(t)}>{t}{#if t === "신고" && reportCount}<span class="tab-badge">{reportCount}</span>{/if}</button>{/each}
+    {#each tabs as t}<button type="button" aria-pressed={tab === t} on:click={() => show(t)}>{t}{#if t === "신고" && reportCount}<span class="tab-badge">{reportCount}</span>{:else if t === "제보" && inquiryCount}<span class="tab-badge">{inquiryCount}</span>{/if}</button>{/each}
   </div></div>
 
   <div hidden={tab !== "신고"}>
     <ReportInbox bind:this={inbox}
       on:count={e => { reportCount = e.detail; if (!tabChosen && e.detail) tab = "신고"; }}
       on:changed={() => refreshCards()} />
+  </div>
+
+  <div hidden={tab !== "제보"}>
+    <InquiryInbox bind:this={inquiries} on:count={e => (inquiryCount = e.detail)} />
   </div>
 
   <div hidden={tab !== "시나리오"}>

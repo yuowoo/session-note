@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
 import { parseMarkdown, charCount, draftProblem, decodeEntities, splitByMarkers, layoutReview, hasMarker, escapeMarkerLines, SPOILER_MARKER } from "../src/lib/markdown.ts";
-import { reviewDoc, splitReview, sectionDoc, sectionText, escapeText } from "../src/lib/editor-markdown.ts";
+import { reviewDoc, splitReview, sectionDoc, sectionText, escapeText, pageDoc, pageText } from "../src/lib/editor-markdown.ts";
 import { reviewArgs } from "../src/lib/model.ts";
 
 const B = "\\";
@@ -246,4 +246,12 @@ test("마이페이지 미리보기는 공개 첫 줄만 표시하고 스포일�
   assert.equal(reviewPreview(review),"공개 첫 줄");
   assert.equal(reviewPreview({...review,title:"제목"}),"제목");
   assert.equal(reviewPreview({...review,title:"숨긴 제목",spoiler:true}),"스포일러 리뷰");
+});
+test("사이트 안내 글 편집기: 기본 안내 글이 편집기를 거쳐도 그대로이고, 스포일러 블록은 풀림", async () => {
+  const about = (await readFile("src/lib/about-default.md", "utf8")).replace(/\r/g, "").trimEnd();
+  assert.equal(pageText(pageDoc(about)), about);
+  const sample = "## 소제목\n\n1. 하나\n2. 둘\n\n---\n\n끝";
+  assert.equal(pageText(pageDoc(sample)), sample);
+  const doc = { type: "doc", content: [{ type: "spoilerBlock", attrs: { title: "" }, content: [{ type: "paragraph", content: [{ type: "text", text: "안쪽" }] }] }] };
+  assert.equal(pageText(doc), "안쪽");
 });

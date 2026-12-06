@@ -1305,3 +1305,25 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .notice-note { font-size: .8rem; text-align: center; }
 /* A dot beside 마이페이지 in the header while there are new notifications. */
 .nav-dot { display: inline-block; width: .45rem; height: .45rem; margin-left: .3rem; border-radius: 50%; background: var(--accent); vertical-align: .4em; }
+/* Credits page: admin-editable text, then the inquiry form. */
+.about-page { position: relative; margin-bottom: 1rem; }
+.about-admin { display: flex; justify-content: flex-end; gap: .4rem; margin-bottom: .5rem; }
+.about-admin button { min-height: 0; padding: .35rem .9rem; }
+.about-page .md h4 { margin-top: 1.5rem; font-size: 1.15rem; }
+.about-page .md h4:first-child { margin-top: 0; }
+.about-updated { margin: 1rem 0 0; font-size: .8rem; text-align: right; }
+.inquiry-form h2 { margin: .1rem 0 .3rem; }
+.inquiry-form label { display: grid; gap: .3rem; }
+.inquiry-count { justify-self: end; }
+.site-footer-links { display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+.site-footer-links a { color: inherit; font-size: .85rem; }
+.notice-sent { width: 100%; color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-answer { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Admin inquiry inbox: same rows as the report inbox; the body line is cut to one line until opened. */
+.inquiry-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.inquiry-tools select { width: auto; }
+.inquiry-inbox .report-reason { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-kind[data-kind="takedown"] { background: #f7e1dc; color: #a3321f; }
+.inquiry-detail { display: grid; gap: .45rem; }
+.inquiry-detail p { margin: 0; }
+.inquiry-detail label { display: grid; gap: .3rem; }

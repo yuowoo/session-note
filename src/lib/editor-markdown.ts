@@ -15,7 +15,7 @@ import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import HardBreak from "@tiptap/extension-hard-break";
 import { createMarked, splitByMarkers, escapeMarkerLines, SPOILER_MARKER } from "./markdown.ts";
 
-export type Mode = "review" | "section";
+export type Mode = "review" | "section" | "page";
 
 // 첫 줄 = 후기 제목. 서식 없는 글자만 들어가고, 저장할 때 그대로 title로 보냅니다.
 export const Title = Node.create({
@@ -45,6 +45,8 @@ export const schemaExtensions: Record<Mode, AnyExtension[]> = {
   review: [Document.extend({ content: "title (block | spoilerBlock)+" }), Title, SpoilerBlock, ...shared,
     Heading.configure({ levels: [2] }), OrderedList, HorizontalRule],
   section: [Document, ...shared],
+  // Site pages edited by admins: review formatting without the title line or spoiler blocks.
+  page: [Document, ...shared, Heading.configure({ levels: [2] }), OrderedList, HorizontalRule],
 };
 
 // 사용자가 친 글자가 서식으로 다시 해석되지 않게 이스케이프합니다.
@@ -76,9 +78,9 @@ function coerce(nodes: JSONContent[] | undefined, mode: Mode): JSONContent[] {
   return (nodes ?? []).flatMap((node): JSONContent | JSONContent[] => {
     const content = node.content && coerce(node.content, mode);
     if (node.type === "heading")
-      return mode === "review" ? { ...node, attrs: { level: 2 }, content } : { type: "paragraph", content };
+      return mode === "section" ? { type: "paragraph", content } : { ...node, attrs: { level: 2 }, content };
     if (mode === "section" && node.type === "orderedList") return { type: "bulletList", content };
-    if (mode === "section" && node.type === "spoilerBlock") return content ?? [];
+    if (mode !== "review" && node.type === "spoilerBlock") return content ?? [];
     if (mode === "section" && node.type === "horizontalRule") return { type: "paragraph", content: [{ type: "text", text: "---" }] };
     return content ? { ...node, content } : node;
   });
@@ -147,4 +149,6 @@ export const sectionDoc = (body: string): JSONContent => ({ type: "doc", content
 // 섹션 내용은 섹션 서식(굵게·기울임·취소선·인용·목록)으로 낮춘 뒤 직렬화합니다.
 // 인용·목록 안에서는 스키마상 소제목 등이 들어갈 수 있으므로 여기서 한 번 더 걸러 냅니다.
 export const sectionText = (doc: JSONContent) => serializeBlocks(coerce(doc.content, "section"));
+export const pageDoc = (body: string): JSONContent => ({ type: "doc", content: parseBlocks(body, "page") });
+export const pageText = (doc: JSONContent) => serializeBlocks(coerce(doc.content, "page"));
 

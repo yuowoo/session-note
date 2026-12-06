@@ -332,6 +332,72 @@ test("알림: 내 리뷰의 댓글, 내 댓글의 답글, 내 리뷰의 남의 �
     await fails("select public.my_notifications()", [], /permission denied/);
   } finally { await db.exec("rollback"); }
 });
+test("사이트 안내 글: 누구나 읽고 관리자만 수정·되돌리기", async () => {
+  await db.exec("reset role; begin");
+  try {
+    await anon();
+    const page = await value("select public.site_page('about')");
+    assert.match(page.body, /비영리 팬 아카이브/);
+    // The demo build shows the same text from src/lib/about-default.md.
+    const plain = (text) => text.replace(/\r/g, "").trimEnd();
+    assert.equal(plain(page.body), plain(await readFile("src/lib/about-default.md", "utf8")));
+    assert.equal(page.can_undo, false);
+    await fails("select public.admin_save_site_page('about','바꿈')", [], /permission denied/);
+    await login(bob);
+    await exec("select public.profile_save('안내밥')");
+    await fails("select public.admin_save_site_page('about','바꿈')", [], /관리자/);
+    await db.exec("reset role");
+    await exec("update archive.profiles set admin=true where id=$1", [bob]);
+    await login(bob);
+    const saved = await value("select public.admin_save_site_page('about','## 새 안내')");
+    assert.deepEqual([saved.body, saved.can_undo], ["## 새 안내", true]);
+    await fails("select public.admin_save_site_page('about','   ')", [], /20000/);
+    const undone = await value("select public.admin_undo_site_page('about')");
+    assert.match(undone.body, /비영리 팬 아카이브/);
+    await anon();
+    assert.equal((await value("select public.site_page('about')")).can_undo, false);
+  } finally { await db.exec("rollback"); }
+});
+test("제보: 비회원도 보내고 관리자만 보며, 닫으면 연락처 삭제, 회원은 답변 알림", async () => {
+  await db.exec("reset role; begin");
+  try {
+    await anon("198.51.100.77");
+    const guest = await value("select public.submit_inquiry('takedown',1,'제가 이 시나리오의 작가입니다. 내려 주세요.','writer@example.com')");
+    await fails("select public.submit_inquiry('bug',null,'짧음')", [], /10~2000/);
+    await fails("select public.submit_inquiry('spam',null,'충분히 긴 내용이에요')", [], /종류/);
+    for (let i = 0; i < 4; i++) await exec("select public.submit_inquiry('other',null,'반복 제보 내용입니다')");
+    await fails("select public.submit_inquiry('other',null,'여섯 번째 제보입니다')", [], /너무 자주/);
+    await fails("select public.admin_inquiries()", [], /permission denied/);
+    await login(alice);
+    await exec("select public.profile_save('제보앨리스')");
+    const mine = await value("select public.submit_inquiry('bug',null,'댓글 버튼이 눌리지 않아요.')");
+    await fails("select public.admin_inquiries()", [], /관리자/);
+    await login(carol);
+    await exec("select public.profile_save('제보관리자')");
+    await db.exec("reset role");
+    await exec("update archive.profiles set admin=true where id=$1", [carol]);
+    await login(carol);
+    let list = await value("select public.admin_inquiries()");
+    const g = list.find(x => x.id === guest), m = list.find(x => x.id === mine);
+    assert.deepEqual([g.kind, g.scenario !== null, g.contact, g.member], ["takedown", true, "writer@example.com", false]);
+    assert.deepEqual([m.nickname, m.member, m.contact], ["제보앨리스", true, null]);
+    assert.equal(await value("select public.admin_inquiry_count()"), 6);
+    await exec("select public.admin_answer_inquiry($1,'고쳤어요. 알려 주셔서 고마워요.')", [mine]);
+    await exec("select public.admin_close_inquiry($1,true)", [guest]);
+    list = await value("select public.admin_inquiries()");
+    assert.equal(list.find(x => x.id === guest).contact, null);
+    assert.equal(list.at(-1).id, guest);
+    assert.equal(await value("select public.admin_inquiry_count()"), 5);
+    await login(alice);
+    const notes = await value("select public.my_notifications()");
+    assert.deepEqual([notes[0].kind, notes[0].excerpt, notes[0].detail], ["inquiry_answer", "고쳤어요. 알려 주셔서 고마워요.", "댓글 버튼이 눌리지 않아요."]);
+    assert.equal(await value("select public.notification_count()"), 1);
+    await login(carol);
+    await exec("select public.admin_delete_inquiry($1)", [mine]);
+    await login(alice);
+    assert.equal(await value("select public.notification_count()"), 0);
+  } finally { await db.exec("rollback"); }
+});
 test("스포일러 댓글: 작성자·관리자만 본문을 받고 다른 사람은 열어야 보임", async () => {
   await db.exec("reset role; begin");
   try {

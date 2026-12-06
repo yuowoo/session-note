@@ -2,7 +2,7 @@
 import { Editor, type AnyExtension } from "@tiptap/core";
 import { UndoRedo } from "@tiptap/extensions";
 import {
-  schemaExtensions, SpoilerBlock, reviewDoc, splitReview, sectionDoc, sectionText,
+  schemaExtensions, SpoilerBlock, reviewDoc, splitReview, sectionDoc, sectionText, pageDoc, pageText,
   type Mode, type ReviewValue, type SectionValue,
 } from "./editor-markdown.ts";
 import { toolsFor, type Tool } from "./editor-loader.ts";
@@ -93,12 +93,13 @@ export function mountEditor(element: HTMLElement, options: EditorOptions) {
   };
   const value = (): EditorValue => mode === "review"
     ? splitReview(editor.getJSON())
-    : { title: "", body: sectionText(editor.getJSON()), sections: [] };
+    : { title: "", body: (mode === "page" ? pageText : sectionText)(editor.getJSON()), sections: [] };
   const extensions: AnyExtension[] = schemaExtensions[mode].map(e => e.name === "spoilerBlock" ? SpoilerBlockView : e);
   const editor: Editor = new Editor({
     element,
     extensions: [...extensions, UndoRedo],
-    content: mode === "review" ? reviewDoc(options.title ?? "", options.body, options.sections ?? []) : sectionDoc(options.body),
+    content: mode === "review" ? reviewDoc(options.title ?? "", options.body, options.sections ?? [])
+      : mode === "page" ? pageDoc(options.body) : sectionDoc(options.body),
     // 마크다운 단축 입력(**, - 등)은 한글 조합 중 오작동 위험이 있어 끕니다. 서식은 툴바와 단축키로만 넣습니다.
     enableInputRules: false,
     enablePasteRules: false,

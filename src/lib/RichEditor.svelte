@@ -4,7 +4,8 @@
   import type { EditorHandle } from "./editor";
   import type { SectionDraft } from "./model";
   // review: 첫 줄이 제목인 리뷰 편집기, section: 부분 스포일러 내용 편집기
-  export let mode: "review" | "section" = "review";
+  // page: 관리자가 고치는 사이트 안내 글(소제목·목록·구분선, 제목 줄·스포일러 없음)
+  export let mode: "review" | "section" | "page" = "review";
   export let title = "";
   export let body = "";
   // review 모드의 스포일러 블록들(제목·내용). 저장 시 sections·titles로 보냅니다.

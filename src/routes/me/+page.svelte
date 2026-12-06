@@ -162,11 +162,16 @@
     {#if $demo}<div class="panel empty-state"><p>데모 모드에서는 알림을 받을 수 없어요.</p></div>
     {:else if !notices}<p role="status">알림을 불러오는 중…</p>
     {:else}
-      {#each notices as n (n.id)}<button type="button" class="notice" class:unread={n.unread} on:click={() => openAt(n.sid, { id: n.rid, comment: n.id })}>
+      {#each notices as n (n.kind + n.id)}{#if n.kind === "inquiry_answer"}<article class="notice" class:unread={n.unread}>
+        <span class="notice-head"><Icon name="comment" size={15} /><strong>{noticeText(n)}</strong>{#if n.unread}<span class="notice-new">새 알림</span>{/if}</span>
+        <small class="muted">{n.scenario ? n.scenario + " · " : ""}{date(n.created_at)}</small>
+        <span class="notice-sent">내가 보낸 제보 · {n.detail}</span>
+        <p class="notice-answer">{n.excerpt}</p>
+      </article>{:else}<button type="button" class="notice" class:unread={n.unread} on:click={() => openAt(n.sid ?? 0, { id: n.rid ?? 0, comment: n.id })}>
         <span class="notice-head"><Icon name="comment" size={15} /><strong>{noticeText(n)}</strong>{#if n.unread}<span class="notice-new">새 알림</span>{/if}</span>
         <small class="muted">{n.scenario} · {noticeReview(n)} · {date(n.created_at)}</small>
         <span class="notice-body">{n.excerpt ?? "스포일러가 포함된 " + (n.kind === "comment" ? "댓글" : "답글")}</span>
-      </button>{:else}<div class="panel empty-state"><p>내 리뷰에 댓글이 달리거나 내 댓글에 답글이 달리면 여기에서 알려 드려요.</p></div>{/each}
+      </button>{/if}{:else}<div class="panel empty-state"><p>내 리뷰에 댓글이 달리거나 내 댓글에 답글이 달리면 여기에서 알려 드려요.</p></div>{/each}
       <p class="muted notice-note">최근 알림 50개까지 보여요.</p>
     {/if}
   </div>
