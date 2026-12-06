@@ -108,7 +108,12 @@
 </script>
 
 <svelte:head><meta name="robots" content="noindex,nofollow" /></svelte:head>
-<h1>아카이브 관리</h1>
+<div class="sectionhead pagehead">
+  <div>
+    <div class="kicker">ARCHIVE ADMIN</div>
+    <h1>아카이브 관리</h1>
+  </div>
+</div>
 {#if !$profile?.admin}<p>관리자 로그인이 필요합니다.</p>{:else}
   <ContentManager bind:this={manager} on:scenario={async e=>{select(e.detail);await tick();scenarioForm.scrollIntoView();scenarioForm.querySelector<HTMLInputElement>('input')?.focus({preventScroll:true});}}
     on:changed={()=>{inboxVersion++;run(refreshCards);}}/>

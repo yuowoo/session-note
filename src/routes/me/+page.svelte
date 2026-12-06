@@ -33,15 +33,15 @@
 </script>
 
 <svelte:head
-  ><title>내 리뷰 · 세션노트</title><meta
+  ><title>마이페이지 · 세션노트</title><meta
     name="robots"
     content="noindex,nofollow"
   /></svelte:head
 >
-<div class="sectionhead">
+<div class="sectionhead pagehead">
   <div>
     <div class="kicker">MY ARCHIVE</div>
-    <h1>내 리뷰</h1>
+    <h1>마이페이지</h1>
   </div>
 </div>
 {#if !$session}<section class="panel stack">

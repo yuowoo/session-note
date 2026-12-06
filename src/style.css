@@ -199,16 +199,25 @@ main {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.hero-head { margin-top: 0; }
+.hero-head, .pagehead { margin-top: 0; }
+/* Page titles read at section-heading size, like 추천 시나리오. */
+.pagehead h1 { font-size: clamp(1.55rem, 2.2vw, 2.1rem); }
 .hero .kicker { flex-wrap: wrap; letter-spacing: .05em; }
 .hero-translation, .hero-stats { color: var(--muted); }
-.hero-intro, .hero-translation {
+.hero-intro {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
 .hero .hero-intro { margin: .6rem 0 0; white-space: pre-line; }
+.hero-translation {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 /* The frame is at least 140:83 tall; when the copy is taller the cover zooms to fill, never leaving a gap. */
 .hero-art { position: relative; width: 100%; aspect-ratio: 140 / 83; align-self: stretch; background: var(--paper); }
 .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -277,12 +286,22 @@ h3 {
   font-size: 1.4rem;
   margin-bottom: 0.65rem;
 }
-/* One line always: fitText shrinks long titles, the ellipsis only catches what is still too long at the minimum size. */
+.hero-titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .75rem;
+  margin: 0.6rem 0 0.65rem;
+}
+/* One line always: fitText shrinks long titles, the ellipsis only catches what is still too long at the minimum size.
+   min-width: 0 lets a long title shrink to the row so fitText can measure the overflow. */
 .hero h1 {
+  min-width: 0;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin: 0.6rem 0 0.65rem;
+  margin: 0;
   font-family: "Noto Serif KR", "Noto Serif JP", "Noto Serif CJK KR", "Batang", serif;
 }
 .hero p,

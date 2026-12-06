@@ -87,7 +87,7 @@
     >
     <nav aria-label="주 메뉴">
       <a aria-current={$page.route.id === "/" ? "page" : $page.route.id === "/scenario/[id]" ? "location" : undefined} href="#/">시나리오 탐색</a>
-      <a aria-current={$page.route.id === "/me" ? "page" : undefined} href="#/me">내 리뷰</a>
+      <a aria-current={$page.route.id === "/me" ? "page" : undefined} href="#/me">마이페이지</a>
       {#if $profile?.admin}
         <a aria-current={$page.route.id === "/admin" ? "page" : undefined} href="#/admin">관리</a>
       {/if}
