@@ -15,9 +15,12 @@
   import Toaster from "$lib/Toaster.svelte";
   import { toast } from "$lib/toast";
   import Icon from "$lib/Icon.svelte";
+  import { unreadNotices, refreshNotices } from "$lib/notifications";
   import "../style.css";
   let ready = false,
     err = "";
+  // New-notification dot: re-checked on sign-in, on every page change and when the window comes back into focus.
+  $: if (ready) void ($profile, $page.url.href, refreshNotices());
   async function init() {
     err = "";
     try {
@@ -92,6 +95,7 @@
   on:click|preventDefault={() => document.getElementById("main")?.focus()}
   >본문으로 이동</a
 >
+<svelte:window on:focus={() => { if (ready) void refreshNotices(); }} />
 <header>
   <div class="wrap nav">
     <a class="brand" href="#/"
@@ -99,7 +103,7 @@
     >
     <nav aria-label="주 메뉴">
       <a aria-current={$page.route.id === "/" ? "page" : $page.route.id === "/scenario/[id]" ? "location" : undefined} href="#/">시나리오 탐색</a>
-      <a aria-current={$page.route.id === "/me" ? "page" : undefined} href="#/me">마이페이지</a>
+      <a aria-current={$page.route.id === "/me" ? "page" : undefined} href="#/me">마이페이지{#if $unreadNotices > 0}<span class="nav-dot" role="img" aria-label={"새 알림 " + $unreadNotices + "개"}></span>{/if}</a>
       {#if $profile?.admin}
         <a aria-current={$page.route.id === "/admin" ? "page" : undefined} href="#/admin">관리</a>
       {/if}
