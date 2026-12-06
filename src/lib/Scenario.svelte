@@ -18,7 +18,6 @@
     friendly,
     refreshCards,
     profile,
-    session,
     guestCheck,
     guestRemove,
     guestDenied,
@@ -53,7 +52,6 @@
     edit: Review | null = null,
     expanded: Record<number, { title: string; body: string;section_titles?:(string|null)[] }> = {},
     busy = false,
-    suggestion = "",
     guestAsk: { id: number; action: "edit" | "remove" } | null = null,
     guestPw = "",
     guestError = "",
@@ -359,27 +357,4 @@
           ? "선택한 조건에 맞는 리뷰가 없어요."
           : "첫 번째 플레이 후기를 남겨 주세요."}
       </div>{/each}
-    {#if $session && rows.some((r) => r.owned)}<details class="panel">
-        <summary>새 리뷰 키워드 제안</summary>
-        <form
-          class="stack"
-          on:submit|preventDefault={() =>
-            run(async () => {
-              await rpc("suggest_keyword", {
-                label_in: suggestion,
-                kind_in: "중립",
-              });
-              suggestion = "";
-              notice = "관리자 검토를 요청했어요.";
-            })}
-        >
-          <label
-            >키워드<input
-              required
-              maxlength="40"
-              bind:value={suggestion}
-            /></label
-          ><button disabled={busy}>제안 등록</button>
-        </form>
-      </details>{/if}
   {/if}{:else if !err}<p role="status">시나리오를 불러오는 중…</p>{/if}
