@@ -209,7 +209,7 @@
         {#each data.criteria as k}<div class="criterion">
             <span>{k.label}</span><b><Stars score={k.average} aggregate /></b><small
               >{k.voters}명</small
-            >
+            >{#if k.description}<small class="criterion-desc">{k.description}</small>{/if}
           </div>{/each}
       </section>
       <section class="panel">

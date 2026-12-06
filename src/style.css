@@ -1180,3 +1180,6 @@ html { scrollbar-gutter: stable; }
 .fixed-nick > span { font-size: inherit; }
 .fixed-nick output { display: flex; align-items: center; min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: #f3efe7; font-weight: 700; overflow-wrap: anywhere; }
 .fixed-nick small a { color: var(--accent); }
+
+/* Detail ratings: each criterion's short description sits under its name, in small muted text. */
+.criterion .criterion-desc { grid-column: 1 / -1; margin-top: -.3rem; min-width: 0; text-align: start; color: var(--muted); font-size: .76rem; line-height: 1.4; word-break: keep-all; }
