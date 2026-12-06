@@ -901,6 +901,12 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .review-comment .body { margin: .4rem 0; white-space: pre-wrap; }
 .comment-actions button { min-height: 32px; padding: .25rem .55rem; }
 .comment-form { display: grid; gap: .4rem; margin-top: .8rem; }
+/* A reply is written right under its comment, behind a └ arrow like the replies themselves. */
+.reply-composer { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); gap: .35rem; margin: .5rem 0 0 clamp(.25rem, 2vw, 1rem); }
+.reply-composer .comment-form { margin-top: 0; }
+.reply-arrow { position: relative; height: 1.6rem; }
+.reply-arrow::before { content: ""; position: absolute; left: .35rem; top: 0; width: .8rem; height: 1rem; border-left: 2px solid var(--muted); border-bottom: 2px solid var(--muted); border-bottom-left-radius: 4px; opacity: .55; }
+.reply-arrow::after { content: ""; position: absolute; left: 1rem; border: 5px solid transparent; border-left-color: var(--muted); border-right: 0; top: calc(1rem - 6px); opacity: .55; }
 
 /* Sections stack top to bottom, each control sits next to what it changes. */
 .scenario-filters { display: grid; gap: 1.1rem; margin: .75rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
@@ -1262,7 +1268,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 /* "모든 키워드 보기" sits at the bottom of the keyword panel, level with the ratings panel beside it. */
 .keyword-panel { display: flex; flex-direction: column; }
 /* Collapsed, the bars take only the height left over (but at least five rows); extra rows past that are hidden. */
-.keyword-panel .bars.fitting { flex: 1 1 0; min-height: calc(5 * 2.6rem + 4 * .45rem); contain: size; overflow: hidden; align-content: start; }
+.keyword-panel .bars.fitting { flex: 1 1 0; min-height: calc(5 * 2.6rem + 4 * .45rem); contain: size; overflow: hidden; align-content: start; grid-auto-rows: max-content; }
 .keyword-panel .bars .clipped { visibility: hidden; }
 /* Stacked on phones there is no neighbour to match: plain list of five. */
 @media (max-width: 660px) {
