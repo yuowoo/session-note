@@ -881,13 +881,43 @@ html { scrollbar-gutter: stable; }
 .comment-actions button { min-height: 32px; padding: .25rem .55rem; }
 .comment-form { display: grid; gap: .4rem; margin-top: .8rem; }
 
-.scenario-filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(12rem,18rem); gap: 1rem; margin: .75rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
+/* Sections stack top to bottom, each control sits next to what it changes. */
+.scenario-filters { display: grid; gap: 1.1rem; margin: .75rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
+.scenario-filters fieldset + fieldset { padding-top: 1.1rem; border-top: 1px solid var(--line); }
+.party-row { display: flex; align-items: center; gap: .75rem; }
+.party-row + .party-row { margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed var(--line); }
+.party-row .pills { flex: 1; min-width: 0; }
+.party-input { display: grid; gap: .5rem; min-width: 0; }
+.party-input .party-row + .party-row { margin-top: 0; }
+.party-toggle { display: flex; flex-direction: row; align-items: center; gap: .45rem; min-width: 7rem; font-weight: 700; }
+.party-range { display: flex; align-items: center; gap: .5rem; }
+.party-range input { width: 5.5rem; }
+.party-input .tagcheck:has(input:disabled) { opacity: .45; }
+.party-summary { margin: 0; color: var(--accent); font-weight: 700; }
+.party-all {
+  flex: none;
+  min-width: 4.5rem;
+  min-height: 2.25rem;
+  padding: .3rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--paper);
+  font-weight: 700;
+}
+.party-all[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.scenario-filters .filter-legend { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; width: 100%; }
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--paper); }
+.segmented button { min-height: 0; padding: .3rem .8rem; border: 0; border-radius: 999px; background: transparent; font-size: .82rem; color: var(--muted); }
+.segmented button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.segmented.idle { opacity: .55; }
 .scenario-filters fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
-.scenario-filters legend { margin-bottom: .4rem; }
+/* A floated legend joins the content flow, so the fieldset's top divider and padding sit above it. */
+.scenario-filters legend { float: left; width: 100%; margin-bottom: .4rem; padding: 0; }
+.scenario-filters legend + * { clear: both; }
 .scenario-filters select { max-width: 100%; }
 .scenario-filters .tagcheck, .stack .tagcheck { flex-direction: row; }
 .chosen-filters { margin-block: .75rem; }
-@media (max-width: 680px) { .scenario-filters { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 680px) { .party-row { align-items: flex-start; } }
 
 .review-controls { display: grid; gap: .65rem; margin-block: 1rem; min-width: 0; }
 .review-selects { display: grid; grid-template-columns: repeat(2,minmax(0,12rem)); gap: .75rem; }

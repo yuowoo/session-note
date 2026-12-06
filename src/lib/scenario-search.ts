@@ -4,6 +4,20 @@ export const parties = [
   ["solo","솔로 (1PL)"], ["taiman","타이만 (1PL + GMPC)"], ["2","2PL"],
   ["3","3PL"], ["4","4PL"], ["5","5PL 이상"],
 ] as const;
+/** Browse filter rows. The row key ("one" / "multi") matches every scenario of that kind, whatever the count. */
+export const partyRows = [
+  { key: "one", label: "1인", all: "1인 전체", items: parties.slice(0, 2) },
+  { key: "multi", label: "다인", all: "다인 전체", items: parties.slice(2) },
+] as const;
+export const partyFilterLabel = (key: string) =>
+  partyRows.find(r => r.key === key)?.all ?? parties.find(([k]) => k === key)?.[1] ?? key;
+/** Turning a row on clears its items, picking an item clears its row: both would match the same scenarios twice over. */
+export function toggleParty(groups: string[], key: string) {
+  if (groups.includes(key)) return groups.filter(g => g !== key);
+  const row = partyRows.find(r => r.key === key || r.items.some(([k]) => k === key))!;
+  const drop = row.key === key ? row.items.map(([k]) => k as string) : [row.key];
+  return [...groups.filter(g => !drop.includes(g)), key];
+}
 export const structures = ["은닉 HO","시티형","레일로드","RP 중심","조사 중심","클로즈드","샌드박스"];
 export function byScenarioLikes(a: Card, b: Card) {
   return (b.scenario_likes ?? 0) - (a.scenario_likes ?? 0)
@@ -37,6 +51,8 @@ export function pickRecommended(cards: Card[]): Recommendation[] {
 export function matchesScenario(c: Card, query: string, groups: string[], tags: string[], all: boolean) {
   const min = c.pl_min ?? c.players;
   const groupMatch = groups.some(g => {
+    if (g === "one") return min === 1;
+    if (g === "multi") return c.players >= 2;
     if (g === "solo" || g === "taiman") return min === 1 && !!c.one_modes?.includes(g);
     return g === "5" ? c.players >= 5 : min <= Number(g) && Number(g) <= c.players;
   });

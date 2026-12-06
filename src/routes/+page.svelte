@@ -11,7 +11,7 @@
   import { cards } from "$lib/api";
   import Icon from "$lib/Icon.svelte";
   import { fitText } from "$lib/fit-text";
-  import { parties, structures, matchesScenario, byScenarioLikes, pickRecommended } from "$lib/scenario-search";
+  import { partyRows, partyFilterLabel, toggleParty, structures, matchesScenario, byScenarioLikes, pickRecommended } from "$lib/scenario-search";
   let { q, sort, filters, groups, tags, all } = browse;
   $: Object.assign(browse, { q, sort, filters, groups, tags, all });
   let idx = 0;
@@ -148,22 +148,33 @@
   </div>
   {#if filters}<div class="scenario-filters">
     <fieldset><legend>플레이 인원 <small>GM 제외 · 복수 선택</small></legend>
-      <div class="pills">{#each parties as [key,label]}<label class="tagcheck" class:chosen={groups.includes(key)}>
-        <input type="checkbox" bind:group={groups} value={key}/>{label}</label>{/each}</div>
+      {#each partyRows as row (row.key)}
+        <div class="party-row" role="group" aria-label={row.label + " 플레이"}>
+          <button type="button" class="party-all" aria-pressed={groups.includes(row.key)} title={row.all}
+            on:click={() => (groups = toggleParty(groups, row.key))}>{row.label}</button>
+          <div class="pills">{#each row.items as [key, label]}<label class="tagcheck" class:chosen={groups.includes(key)}>
+            <input type="checkbox" checked={groups.includes(key)} on:change={() => (groups = toggleParty(groups, key))}/>{label}</label>{/each}</div>
+        </div>
+      {/each}
     </fieldset>
-    <fieldset><legend>시나리오 분류</legend>
+    <fieldset>
+      <legend class="filter-legend">
+        <span>시나리오 분류</span>
+        <div class="segmented" role="group" aria-label="분류 검색 방식" class:idle={tags.length < 2}
+          title={tags.length < 2 ? "분류를 두 개 이상 고르면 적용돼요" : undefined}>
+          <button type="button" aria-pressed={!all} on:click={() => (all = false)}>하나라도 포함</button>
+          <button type="button" aria-pressed={all} on:click={() => (all = true)}>모두 포함</button>
+        </div>
+      </legend>
       <div class="pills">{#each structures as t}<label class="tagcheck" class:chosen={tags.includes(t)}>
         <input type="checkbox" bind:group={tags} value={t}/>{t}</label>{/each}</div>
     </fieldset>
-    <label>분류 검색 방식<select bind:value={all}>
-      <option value={false}>선택한 태그 중 하나 이상 포함 (OR)</option>
-      <option value={true}>선택한 태그 모두 포함 (AND)</option></select></label>
   </div>{/if}
   {#if groups.length || tags.length || q || all}<div class="pills chosen-filters">
-    {#each parties.filter(([key])=>groups.includes(key)) as [key,label]}
-      <button aria-label={label+" 해제"} on:click={()=>groups=groups.filter(g=>g!==key)}>{label} ×</button>{/each}
+    {#each groups as key (key)}
+      <button aria-label={partyFilterLabel(key) + " 해제"} on:click={() => (groups = groups.filter(g => g !== key))}>{partyFilterLabel(key)} ×</button>{/each}
     {#each tags as t}<button on:click={()=>tags=tags.filter(tag=>tag!==t)}>{t} ×</button>{/each}
-    {#if tags.length>1}<small>{all?"모두 포함 (AND)":"하나 이상 (OR)"}</small>{/if}
+    {#if tags.length>1}<small>{all?"모두 포함":"하나라도 포함"}</small>{/if}
     <button class="textbutton" on:click={reset}>전체 초기화</button>
   </div>{/if}
   <div class="countline">
