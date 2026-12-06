@@ -62,6 +62,7 @@
   $: picked = categories.find(c => c.key === category)!;
   let query = "";
   let term = "";
+  $: if (query === "") term = "";
   function search() {
     term = query.trim().normalize("NFC").toLowerCase();
   }
@@ -137,8 +138,10 @@
       <div class="room-search-field">
         <button class="room-search-submit" type="submit" aria-label="검색" title="검색"><Icon name="search" size={17} /></button>
         <input type="search" enterkeyhint="search" aria-label={scope + " 탭 글 내용 검색"} placeholder="검색" bind:value={query} />
+        {#if query.trim()}
+          <button class="room-search-go" type="submit" aria-label="입력한 검색어로 검색" title="검색하기"><Icon name="arrowRight" size={18} /></button>
+        {/if}
       </div>
-      {#if query || term}<button type="button" on:click={() => { query = ""; term = ""; }}>지우기</button>{/if}
     </form>
     <small class="muted" role="status">{term ? scope + " · 검색 결과 " + shown.length + "개" : ""}</small>
     <div class="room-list">
