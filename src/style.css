@@ -202,7 +202,7 @@ main {
 .hero-head { margin-top: 0; }
 .hero .kicker { flex-wrap: wrap; letter-spacing: .05em; }
 .hero-translation, .hero-stats { color: var(--muted); }
-.hero-intro, .hero h1, .hero-translation {
+.hero-intro, .hero-translation {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -277,9 +277,13 @@ h3 {
   font-size: 1.4rem;
   margin-bottom: 0.65rem;
 }
+/* One line always: fitText shrinks long titles, the ellipsis only catches what is still too long at the minimum size. */
 .hero h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0.6rem 0 0.65rem;
-  font-family: Georgia, "Batang", "Noto Serif CJK KR", serif;
+  font-family: "Noto Serif KR", "Noto Serif JP", "Noto Serif CJK KR", "Batang", serif;
 }
 .hero p,
 .detailhead p {
